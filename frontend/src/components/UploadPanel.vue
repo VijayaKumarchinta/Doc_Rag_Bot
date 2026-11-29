@@ -21,7 +21,7 @@
       @change="onPick"
     />
     <p v-if="store.uploading" class="status" role="status">
-      <span class="spinner" aria-hidden="true"></span> Uploading and indexing…
+      <span class="spinner" aria-hidden="true"></span>{{ store.polling ? 'Uploaded. Indexing…' : 'Uploading and indexing…' }}
     </p>
     <p v-if="error" class="err" role="alert">{{ error }}</p>
   </div>

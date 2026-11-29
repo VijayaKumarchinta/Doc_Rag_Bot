@@ -1,6 +1,7 @@
 import os
 import time
 import traceback
+import warnings
 
 import psycopg2
 
@@ -11,6 +12,10 @@ from ..rag.vector_store import upsert_many, delete_by_document
 from .pdf_parser import parse_pdf
 from .pdf_table_parser import parse_pdf_tables
 from .spreadsheet_parser import parse_csv, parse_excel
+from .normalizer import segment_to_dict
+
+# Suppress pymupdf font warnings (harmless, occurs with some PDFs)
+warnings.filterwarnings('ignore', message='Could not get FontBBox')
 
 def _connect():
     conn = psycopg2.connect(Config.DATABASE_URL)

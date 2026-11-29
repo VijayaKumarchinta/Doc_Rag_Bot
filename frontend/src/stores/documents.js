@@ -13,6 +13,7 @@ export const useDocumentsStore = defineStore('documents', () => {
   const error = ref('')
   const highlightedId = ref(null)
   const confirmingId = ref(null)
+  const polling = ref(false)
 
   async function refresh() {
     let ok = false
@@ -39,11 +40,32 @@ export const useDocumentsStore = defineStore('documents', () => {
       for (const file of files) {
         await uploadDocument(file)
       }
+      // Refresh immediately after upload completes (backend processed synchronously).
+      await refresh()
+      // Poll for status changes until all docs reach a terminal state.
+      polling.value = true
+      await pollUntilReady()
+      polling.value = false
     } catch (e) {
       error.value = errorMessage(e)
     } finally {
-      await refresh()
+      uploading.value = false
     }
+  }
+
+  // Poll the document list until every document is in a terminal state
+  // (embedded or failed). This keeps the UI in sync when ingestion takes
+  // longer than a single round-trip.
+  async function pollUntilReady(opts = {}) {
+    if (opts.pollCount === undefined) opts.pollCount = 0
+    if (opts.pollCount > 40) return // ~2 minutes at 3s intervals
+    const ready = documents.value.every(
+      (d) => d.status === 'embedded' || d.status === 'failed',
+    )
+    if (ready) return
+    await new Promise((r) => setTimeout(r, 3000))
+    await refresh()
+    return pollUntilReady({ pollCount: opts.pollCount + 1 })
   }
 
   function setUploadError(message) {
@@ -79,6 +101,7 @@ export const useDocumentsStore = defineStore('documents', () => {
     error,
     highlightedId,
     confirmingId,
+    polling,
     refresh,
     upload,
     remove,
