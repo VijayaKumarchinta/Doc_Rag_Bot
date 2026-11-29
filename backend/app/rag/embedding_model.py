@@ -3,6 +3,12 @@ import os
 import threading
 import time
 
+# Import torch before transformers/hub: on this environment, loading
+# sentence-transformers without torch imported first triggers a Rust-backed
+# allocator crash (SystemError: memory allocation of ... bytes failed) that
+# leaves the embedding model unusable for the rest of the process.
+import torch
+
 # The Hugging Face loaders draw progress bars and token hints on stderr, which
 # is noise in the server log. Must be set before transformers/hub are imported.
 os.environ.setdefault('HF_HUB_DISABLE_PROGRESS_BARS', '1')

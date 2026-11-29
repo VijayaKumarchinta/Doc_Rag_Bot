@@ -3,8 +3,11 @@ import axios from 'axios'
 // Vite proxies /api to the Flask backend (see vite.config.js). The same
 // baseURL is used for the production build, so there is a single export of
 // `api` and no duplicate declaration.
-// Without a timeout a hung backend leaves the UI spinning forever.
-const api = axios.create({ baseURL: '/api', timeout: 60000 })
+// The local Ollama generation model can take tens of seconds on first use, so
+// the chat payload needs a longer timeout than the default. Generation is
+// retried with a short backoff on the backend, so a dead server or a stalled
+// model shows a readable error instead of a silent hang.
+const api = axios.create({ baseURL: '/api', timeout: 300000 })
 
 export async function listDocuments() {
   const { data } = await api.get('/documents')
@@ -24,13 +27,42 @@ export async function deleteDocument(docId) {
   await api.delete(`/documents/${docId}`)
 }
 
+// The local Ollama generation model takes tens of seconds on first use, so the
+// chat payload timeout must be much longer than the default. AskQuestion
+// retries a few times with a short backoff on transport errors so a single
+// blip (or a backend restart mid-request) does not silently lose the question.
+const CHAT_RETRIES = 3
+const CHAT_RETRY_DELAY_MS = 1500
+
+async function askQuestionWithRetry(question, documentIds = null, sessionId = null) {
+  let lastError
+  for (let attempt = 1; attempt <= CHAT_RETRIES; attempt += 1) {
+    try {
+      return await api.post('/chat', {
+        question,
+        document_ids: documentIds,
+        session_id: sessionId,
+      })
+    } catch (error) {
+      lastError = error
+      // A real HTTP 5xx/4xx response is not retried: the backend already
+      // answered or refused it. Only transport-level failures (timeout,
+      // connection refused, network down) are retried.
+      const status = error?.response?.status
+      if (status && status >= 400) {
+        throw error
+      }
+      if (attempt === CHAT_RETRIES) {
+        throw error
+      }
+      await new Promise((resolve) => setTimeout(resolve, CHAT_RETRY_DELAY_MS * attempt))
+    }
+  }
+  throw lastError
+}
+
 export async function askQuestion(question, documentIds = null, sessionId = null) {
-  const { data } = await api.post('/chat', {
-    question,
-    document_ids: documentIds,
-    session_id: sessionId,
-  })
-  return data
+  return await askQuestionWithRetry(question, documentIds, sessionId)
 }
 
 export async function getSessionMessages(sessionId) {
@@ -39,6 +71,12 @@ export async function getSessionMessages(sessionId) {
 }
 
 export function errorMessage(error) {
+  // Axios exposes a timeout as no response at all (no `error.response`), so
+  // the `request` branch can't tell a timeout from a refused connection.
+  // Prefer a readable message for the chat payload timeout.
+  if (error?.code === 'ECONNABORTED' || error?.message?.includes('timeout') || error?.message?.includes('Network Error')) {
+    return 'The answer is taking longer than expected. This can happen while the local model loads. Check the backend logs and try again.'
+  }
   const body = error?.response?.data
   if (body?.error) {
     return body.detail ? `${body.error}: ${body.detail}` : body.error
