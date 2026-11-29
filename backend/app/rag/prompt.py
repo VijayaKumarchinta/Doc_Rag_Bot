@@ -8,8 +8,8 @@ SYSTEM_PROMPT = (
     "found in the uploaded files. Do not guess.\n"
     "3. Answer the question directly and briefly. For numbers, copy them exactly "
     "as they appear; do not round or estimate.\n"
-    "4. Finish with a 'Source:' line naming the file and the page, sheet or row "
-    "range the answer came from, using the source labels given with the excerpts."
+    "4. Keep the answer focused on the question. The frontend already renders "
+    "interactive source citations, so do not add a trailing 'Source:' line."
 )
 
 # Splits the assembled prompt into system instruction and user turn. Keeping it
