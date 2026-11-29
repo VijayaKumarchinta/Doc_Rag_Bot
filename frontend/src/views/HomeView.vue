@@ -3,7 +3,7 @@
     <header class="header">
       <div class="header-top">
         <div class="logo">
-          <div class="logo-mark">R</div>
+          <div class="logo-mark" aria-hidden="true">R</div>
           <div class="logo-text">
             <h2>Document RAG</h2>
             <p>Enterprise Document Q&amp;A</p>
@@ -92,9 +92,9 @@
 
       <main class="chat">
         <div class="chat-wrap">
-          <header class="chat-header">
+                      <header class="chat-header">
             <div class="chat-header-left">
-              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
               <h2 class="chat-title">{{ chatTitle }}</h2>
             </div>
           </header>
@@ -138,8 +138,11 @@
                 id="chat-input"
                 v-model="question"
                 type="text"
+                inputmode="text"
+                autocomplete="off"
                 placeholder="Ask a question about your documents…"
                 :disabled="chat.asking"
+                @keydown.enter="submit"
               />
               <button
                 type="submit"
