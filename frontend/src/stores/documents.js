@@ -37,16 +37,17 @@ export const useDocumentsStore = defineStore('documents', () => {
     error.value = ''
     try {
       for (const file of files) {
-        const ext = '.' + file.name.split('.').pop().toLowerCase()
-        if (![ '.pdf', '.xlsx', '.xls', '.csv' ].includes(ext)) {
-          error.value = `${file.name} is not a supported document type (.pdf, .xlsx, .xls, .csv).`
-          continue
-        }
         await uploadDocument(file)
       }
+    } catch (e) {
+      error.value = errorMessage(e)
     } finally {
       await refresh()
     }
+  }
+
+  function setUploadError(message) {
+    error.value = message
   }
 
   async function remove(id, opts = {}) {

@@ -275,15 +275,18 @@ onMounted(() => {
 
 <style scoped>
 .page {
-  font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
-  color: #111827;
+  font-family: 'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  color: var(--ink);
   height: 100vh;
   display: flex;
   flex-direction: column;
+  overflow: hidden;
 }
 .header {
-  padding: 1rem 1.5rem;
-  border-bottom: 1px solid #e5e7eb;
+  padding: 0.75rem 1rem;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+  flex-shrink: 0;
 }
 .header h1 {
   margin: 0;
@@ -292,7 +295,7 @@ onMounted(() => {
 .header p {
   margin: 0.25rem 0 0;
   font-size: 0.8rem;
-  color: #6b7280;
+  color: var(--muted);
 }
 .layout {
   flex: 1;
@@ -300,18 +303,17 @@ onMounted(() => {
   min-height: 0;
 }
 .panel {
-  width: 300px;
+  display: flex;
+  flex-direction: column;
   flex-shrink: 0;
-  border-right: 1px solid #e5e7eb;
-  padding: 1rem;
-  overflow-y: auto;
+  overflow: hidden;
 }
 .panel h2 {
-  font-size: 0.75rem;
+  margin: 0;
+  font-size: 0.7rem;
   text-transform: uppercase;
   letter-spacing: 0.05em;
-  color: #6b7280;
-  margin: 0 0 0.75rem;
+  color: var(--muted);
 }
 .chat {
   flex: 1;
@@ -322,13 +324,13 @@ onMounted(() => {
 .messages {
   flex: 1;
   overflow-y: auto;
-  padding: 1.25rem 1.5rem;
+  padding: 0.75rem 1rem;
   display: flex;
   flex-direction: column;
-  gap: 0.9rem;
+  gap: 0.75rem;
 }
 .muted {
-  color: #6b7280;
+  color: var(--muted);
   font-size: 0.8rem;
 }
 .intro {
@@ -340,9 +342,9 @@ onMounted(() => {
   margin: 0.85rem 0 0;
   padding: 0.5rem 0.65rem;
   font-size: 0.78rem;
-  color: #991b1b;
-  background: #fef2f2;
-  border: 1px solid #fecaca;
+  color: var(--error);
+  background: var(--error-tint);
+  border: 1px solid var(--error-border);
   border-radius: 0.4rem;
 }
 </style>
@@ -351,24 +353,25 @@ onMounted(() => {
 :root {
   --primary: #2563eb;
   --primary-dark: #1d4ed8;
-  --bg: #f9fafb;
+  --primary-tint: #eff6ff;
+  --bg: #ffffff;
   --surface: #ffffff;
-  --ink: #111827;
-  --muted: #4b5563;
-  --border: #e5e7eb;
-  --error: #b91c1c;
-  --error-tint: #fef2f2;
-  --error-border: #fecaca;
-  --success: #15803d;
-  --warning: #b45309;
-  --info-tint: #eff6ff;
-  --radius: 8px;
-  --radius-sm: 12px;
-  --radius-xl: 16px;
+  --ink: #0f172a;
+  --muted: #5a6473;
+  --border: #e6e8ec;
+  --error: #c0392b;
+  --error-tint: #fdf2f2;
+  --error-border: #f3c6c4;
+  --success: #1e7e34;
+  --warning: #b7791f;
+  --info-tint: #eef4ff;
+  --radius: 6px;
+  --radius-sm: 8px;
+  --radius-xl: 10px;
 }
 
 .page {
-  font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+  font-family: 'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
   color: var(--ink);
   height: 100vh;
   display: flex;
@@ -378,18 +381,19 @@ onMounted(() => {
 
 .page.dark {
   --bg: #0f172a;
-  --surface: #1e293b;
-  --ink: #e2e8f0;
-  --muted: #94a3b8;
-  --border: #334155;
-  --error: #dc2626;
-  --error-tint: #3a1f1f;
-  --error-border: #7f1d1d;
-  --info-tint: #1e3a5f;
-  --success: #22c55e;
-  --warning: #f59e0b;
-  --primary: #3b82f6;
-  --primary-dark: #2563eb;
+  --surface: #1a2233;
+  --ink: #e6edf6;
+  --muted: #9aa6b8;
+  --border: #2b3648;
+  --error: #ff6b6b;
+  --error-tint: #2c1515;
+  --error-border: #5a2a2a;
+  --info-tint: #1a2a44;
+  --success: #3fb950;
+  --warning: #f5a623;
+  --primary: #4d8ef7;
+  --primary-dark: #356bd9;
+  --primary-tint: #1f2d4a;
 }
 
 .header {
@@ -413,8 +417,8 @@ onMounted(() => {
 }
 
 .logo-mark {
-  width: 2.5rem;
-  height: 2.5rem;
+  width: 2.25rem;
+  height: 2.25rem;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -422,11 +426,13 @@ onMounted(() => {
   border-radius: var(--radius-sm);
   color: #fff;
   font-weight: 700;
+  letter-spacing: -0.02em;
 }
 
 .logo-text h2 {
   margin: 0;
-  font-size: 1.1rem;
+  font-size: 1rem;
+  font-weight: 600;
 }
 
 .logo-text p {
@@ -452,6 +458,7 @@ onMounted(() => {
   color: var(--muted);
   cursor: pointer;
   padding: 0;
+  transition: color 0.15s ease, border-color 0.15s ease;
 }
 
 .icon-btn:hover {
@@ -534,6 +541,7 @@ onMounted(() => {
   flex-direction: column;
   gap: 0.25rem;
   margin-top: 0.5rem;
+  padding: 0.25rem 0.25rem 0;
 }
 
 .sessions.open {
@@ -551,6 +559,12 @@ onMounted(() => {
   padding: 0.55rem 0.6rem;
   border-radius: var(--radius-sm);
   cursor: pointer;
+  color: var(--ink);
+  background: transparent;
+  border: none;
+  font-size: 0.8rem;
+  text-align: left;
+  transition: background 0.15s ease;
 }
 
 .session:hover {
@@ -558,8 +572,8 @@ onMounted(() => {
 }
 
 .session.active {
-  background: var(--primary-tint, #eff6ff);
-  color: var(--primary-dark, #1d4ed8);
+  background: var(--primary-tint);
+  color: var(--primary);
   font-weight: 600;
 }
 
@@ -574,6 +588,7 @@ onMounted(() => {
   cursor: pointer;
   font-size: 0.75rem;
   margin-bottom: 0.5rem;
+  transition: border-color 0.15s ease, color 0.15s ease;
 }
 
 .new-chat:hover {
@@ -609,6 +624,7 @@ onMounted(() => {
   border-radius: 999px;
   background: var(--surface);
   font-size: 0.68rem;
+  color: var(--ink);
 }
 
 .preview-name {
@@ -626,6 +642,13 @@ onMounted(() => {
   border: none;
   background: none;
   padding: 0;
+  border-radius: 50%;
+  width: 1rem;
+  height: 1rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: color 0.15s ease;
 }
 
 .preview-remove:hover {
@@ -639,12 +662,13 @@ onMounted(() => {
   align-items: center;
   text-align: center;
   padding: 1rem;
-  border: 2px dashed var(--border);
+  border: 1.5px dashed var(--border);
   border-radius: var(--radius-xl);
   cursor: pointer;
   font-size: 0.8rem;
   color: var(--muted);
   background: var(--bg);
+  transition: border-color 0.15s ease, background 0.15s ease;
 }
 
 .dropzone:hover,
@@ -667,16 +691,29 @@ onMounted(() => {
   border-radius: var(--radius-sm);
   background: var(--error-tint);
   font-size: 0.75rem;
+  color: var(--error);
 }
 
 .confirm button {
   font-size: 0.72rem;
   padding: 0.2rem 0.5rem;
   border-radius: 4px;
+  border: 1px solid var(--error-border);
+  background: var(--surface);
+  color: var(--error);
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.confirm button:hover {
+  background: var(--error-tint);
 }
 
 .confirm button + button {
   margin-left: 0.25rem;
+  border-color: var(--border);
+  background: var(--surface);
+  color: var(--muted);
 }
 
 .chat {
@@ -763,6 +800,7 @@ onMounted(() => {
   background: var(--surface);
   color: var(--ink);
   cursor: pointer;
+  transition: border-color 0.15s ease, color 0.15s ease;
 }
 
 .chip:hover {
@@ -803,19 +841,20 @@ onMounted(() => {
   font-size: 0.68rem;
 }
 
-.chip {
+.citation-chip {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 0.7rem;
+  font-size: 0.68rem;
   padding: 0.15rem 0.4rem;
   border-radius: 0.35rem;
   border: 1px solid var(--border);
   background: var(--surface);
   color: var(--ink);
   cursor: pointer;
+  transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
 }
 
-.chip.active,
-.chip:hover {
+.citation-chip.active,
+.citation-chip:hover {
   background: var(--primary);
   border-color: var(--primary);
   color: #fff;
@@ -825,7 +864,7 @@ onMounted(() => {
   border-color: var(--primary);
 }
 
-.message.assistant.highlighted .citations .chip.active {
+.message.assistant.highlighted .citations .citation-chip.active {
   background: var(--primary-dark);
   color: #fff;
 }
@@ -850,9 +889,18 @@ onMounted(() => {
   border-top: 1px solid var(--border);
 }
 
+.composer-label {
+  font-size: 0.65rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--muted);
+  margin-bottom: 0.25rem;
+}
+
 .composer-field {
   display: flex;
   gap: 0.5rem;
+  align-items: stretch;
 }
 
 .composer-field input {
@@ -862,6 +910,9 @@ onMounted(() => {
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   background: var(--bg);
+  color: var(--ink);
+  font-family: inherit;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
 .composer-field input:focus {
@@ -877,24 +928,23 @@ onMounted(() => {
 .composer-btn {
   padding: 0.6rem 1rem;
   font-size: 0.85rem;
-  font-weight: 500;
+  font-weight: 600;
   color: #fff;
   background: var(--primary);
   border: none;
   border-radius: var(--radius-sm);
   cursor: pointer;
+  transition: background 0.15s ease;
+  font-family: inherit;
+}
+
+.composer-btn:hover:not(:disabled) {
+  background: var(--primary-dark);
 }
 
 .composer-btn:disabled {
   opacity: 0.55;
   cursor: not-allowed;
-}
-
-.composer-label {
-  font-size: 0.65rem;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: var(--muted);
 }
 
 .muted {
