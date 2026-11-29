@@ -11,7 +11,7 @@ xlrd
 llama-index-core
 llama-index-vector-stores-postgres
 llama-index-embeddings-huggingface
-llama-index-llms-ollama
+requests
 
 sentence-transformers
 transformers

@@ -17,7 +17,7 @@
       </button>
     </div>
 
-    <p v-if="message.openCitation" class="snippet" role="region" aria-live="polite">
+    <p v-if="message.openCitation" class="snippet" aria-live="polite">
       {{ message.openCitation.snippet }}
     </p>
   </div>

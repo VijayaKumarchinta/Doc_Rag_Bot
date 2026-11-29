@@ -34,20 +34,23 @@ export async function deleteDocument(docId) {
 const CHAT_RETRIES = 3
 const CHAT_RETRY_DELAY_MS = 1500
 
-async function askQuestionWithRetry(question, documentIds = null, sessionId = null) {
+
+async function askQuestionWithRetry(question, documentIds = null, sessionId = null, signal = undefined) {
   let lastError
   for (let attempt = 1; attempt <= CHAT_RETRIES; attempt += 1) {
     try {
-      return await api.post('/chat', {
-        question,
-        document_ids: documentIds,
-        session_id: sessionId,
-      })
+      return await api.post(
+        '/chat',
+        { question, document_ids: documentIds, session_id: sessionId },
+        { signal },
+      )
     } catch (error) {
       lastError = error
-      // A real HTTP 5xx/4xx response is not retried: the backend already
-      // answered or refused it. Only transport-level failures (timeout,
-      // connection refused, network down) are retried.
+      // A cancelled request (New chat / switching chats) must never be retried.
+      if (axios.isCancel(error)) {
+        throw error
+      }
+      // A real HTTP 4xx/5xx response is not retried either.
       const status = error?.response?.status
       if (status && status >= 400) {
         throw error
@@ -61,10 +64,10 @@ async function askQuestionWithRetry(question, documentIds = null, sessionId = nu
   throw lastError
 }
 
-export async function askQuestion(question, documentIds = null, sessionId = null) {
-  return await askQuestionWithRetry(question, documentIds, sessionId)
+export async function askQuestion(question, documentIds = null, sessionId = null, signal = undefined) {
+  const response = await askQuestionWithRetry(question, documentIds, sessionId, signal)
+  return response.data
 }
-
 export async function getSessionMessages(sessionId) {
   const { data } = await api.get(`/sessions/${sessionId}/messages`)
   return data?.messages || []

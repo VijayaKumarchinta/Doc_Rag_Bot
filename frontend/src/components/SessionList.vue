@@ -122,6 +122,6 @@ function askDelete(session) {
   flex: 1; min-width: 0; margin: 0.2rem; padding: 0.3rem 0.5rem; font: inherit; font-size: 0.85rem;
   color: var(--ink); background: var(--surface); border: 1px solid var(--primary); border-radius: 6px;
 }
-.rename:focus { outline: none; }
+.rename:focus { outline: 2px solid var(--primary); outline-offset: 2px; }
 @media (hover: none) { .act { opacity: 1; } }
 </style>

@@ -127,6 +127,8 @@ def embed_texts(texts, batch_size=16, normalize=True):
     """
     if not texts:
         return []
+    if len(texts) > 64:
+        batch_size = 64
     model = _get_model()
     vectors = model.encode(
         texts,

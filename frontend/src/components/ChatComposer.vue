@@ -14,6 +14,7 @@
         <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.4 11.1-9.2 9.2a6 6 0 0 1-8.5-8.5l9.2-9.2a4 4 0 0 1 5.7 5.7l-9.2 9.2a2 2 0 0 1-2.8-2.8l8.5-8.5"/></svg>
       </button>
       <input ref="fileInput" type="file" :accept="ACCEPT" multiple hidden @change="onPick" />
+
       <textarea
         ref="field"
         v-model="question"
@@ -52,6 +53,10 @@ const docs = useDocumentsStore()
 
 const question = ref('')
 const scope = ref('')
+const mention = ref('')
+const mentionOpen = ref(false)
+const mentionIndex = ref(null)
+const mentionTimer = ref(null)
 const pending = ref([])
 const notice = ref('')
 const fileInput = ref(null)
@@ -61,13 +66,17 @@ const canSend = computed(
   () => !chat.asking && !docs.uploading && (question.value.trim() !== '' || pending.value.length > 0),
 )
 
-// Removing the selected document resets the scope back to all documents.
+
+
+// Removing a selected document resets the scope back to all.
 watch(
   () => docs.documents.map((doc) => doc.id),
   (ids) => {
     if (scope.value && !ids.includes(scope.value)) scope.value = ''
   },
 )
+
+
 
 function pickFiles() {
   fileInput.value?.click()
@@ -119,10 +128,11 @@ async function submit() {
     return
   }
 
+  const target = scope.value ? [scope.value] : null
   question.value = ''
   await nextTick()
   autosize()
-  await chat.ask(text, scope.value ? [scope.value] : null)
+  await chat.ask(text, target)
   field.value?.focus()
 }
 </script>
@@ -158,11 +168,12 @@ textarea {
   background: none; color: var(--ink); font: inherit; font-size: 0.9rem; line-height: 1.4;
 }
 textarea::placeholder { color: var(--muted); }
-.meta { display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; margin-top: 0.4rem; font-size: 0.72rem; color: var(--muted); }
+.meta { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.4rem 0.75rem; margin-top: 0.4rem; font-size: 0.72rem; color: var(--muted); }
 .scope { display: inline-flex; align-items: center; gap: 0.4rem; }
 .scope select {
   max-width: 11rem; padding: 0.15rem 0.3rem; font: inherit; font-size: 0.72rem;
   color: var(--ink); background: var(--surface); border: 1px solid var(--border); border-radius: 0.35rem;
 }
+
 @media (max-width: 640px) { .meta > span { display: none; } .meta { justify-content: flex-end; } }
 </style>

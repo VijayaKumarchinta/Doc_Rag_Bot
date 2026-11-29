@@ -29,6 +29,8 @@ class Config:
     OLLAMA_MODEL = os.getenv('OLLAMA_MODEL', 'qwen3:1.7b')
     OLLAMA_BASE_URL = os.getenv('OLLAMA_BASE_URL', 'http://localhost:11434')
     OLLAMA_REQUEST_TIMEOUT = _int_env('OLLAMA_REQUEST_TIMEOUT', 120)
+    OLLAMA_NUM_CTX = _int_env('OLLAMA_NUM_CTX', 4096)
+    OLLAMA_NUM_PREDICT = _int_env('OLLAMA_NUM_PREDICT', 600)
 
     EMBEDDING_MODEL = os.getenv('EMBEDDING_MODEL', 'Qwen/Qwen3-Embedding-0.6B')
     EMBEDDING_DIMENSION = _int_env('EMBEDDING_DIMENSION', 1024)

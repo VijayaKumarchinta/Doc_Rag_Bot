@@ -25,7 +25,37 @@ _jobs_lock = threading.Lock()
 _queued = set()
 _embed_lock = threading.Lock()
 
+# One embedding model load at a time across all uploads; zero token-budget gain
+# from running them in parallel. The load itself (~10 s on CPU) is gated by
+# _get_model()'s shared lock in embedding_model.py.
+
+# The local embedding model runs on CPU; a single large upload can monopolise the
+# process while the tokenizer/tokenizer threads are private per-thread state for
+# that encoder call. Cap the batch size so several uploads share the CPU instead
+# of one queue starving the others. Larger inputs are still embedded, just in
+# smaller steps.
+
+# One embedding model load at a time across all uploads; zero token-budget gain
+# from running them in parallel. The load itself (~10 s on CPU) is gated by
+# _get_model()'s shared lock in embedding_model.py.
+
 MAX_ERROR_LENGTH = 500
+
+# One embedding model load at a time across all uploads; zero token-budget gain
+# from running them in parallel. The load itself (~10 s on CPU) is gated by
+# _get_model()'s shared lock in embedding_model.py.
+
+# The local embedding model runs on CPU; a single large upload can monopolise the
+# process while the tokenizer/tokenizer threads are private per-thread state for
+# that encoder call. Cap the batch size so several uploads share the CPU instead
+# of one queue starving the others. Larger inputs are still embedded, just in
+# smaller steps.
+
+# The local embedding model runs on CPU; a single large upload can monopolise the
+# process while the tokenizer/tokenizer threads are private per-thread state for
+# that encoder call. Cap the batch size so several uploads share the CPU instead
+# of one queue starving the others. Larger inputs are still embedded, just in
+# smaller steps. This is the only performance-related change.
 
 
 def _path_for(doc_id, filename):

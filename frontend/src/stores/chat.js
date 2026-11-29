@@ -2,8 +2,6 @@ import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import { askQuestion, getSessionMessages, errorMessage } from '../api/client'
 
-// Session title is set from the first user question and saved to
-// sessionStorage so the browser keeps its chat history across reloads.
 const SESSION_KEY = 'rag_session_id'
 const TITLE_KEY = 'rag_session_title'
 const MAX_TITLE = 80
@@ -15,14 +13,28 @@ export const useChatStore = defineStore('chat', () => {
   const title = ref('')
   const restored = ref(false)
 
+  // Every "New chat" / chat switch bumps `generation`. A reply that belongs to
+  // an older generation is dropped, so it can never appear in the new chat.
+  let generation = 0
+  let controller = null
+
   function firstText(m) {
     return (m.text ?? m.content ?? '').trim()
   }
 
-  async function saveSession(messagesSoFar, question) {
+  function cancelPending() {
+    generation += 1
+    if (controller) {
+      controller.abort()
+      controller = null
+    }
+    asking.value = false
+  }
+
+  function saveSession() {
     if (sessionId.value) {
       sessionStorage.setItem(SESSION_KEY, sessionId.value)
-      sessionStorage.setItem(TITLE_KEY, title.value || firstText(question))
+      sessionStorage.setItem(TITLE_KEY, title.value)
     }
   }
 
@@ -30,26 +42,38 @@ export const useChatStore = defineStore('chat', () => {
     const question = text.trim()
     if (!question || asking.value) return
 
+    const myGeneration = generation
+    controller = new AbortController()
+    const { signal } = controller
+
     messages.value.push({ role: 'user', text: question, citations: [], openCitation: null })
     asking.value = true
 
     try {
-      const data = await askQuestion(question, documentIds, sessionId.value)
-      if (data.session_id) {
+      const data = await askQuestion(question, documentIds, sessionId.value, signal)
+      if (myGeneration !== generation) return // chat was reset while waiting
+
+      if (data?.session_id) {
         sessionId.value = data.session_id
       }
-      const assistantText = data.answer || 'No answer was returned.'
-      const first = firstText(data)
-      if (first) title.value = first.length > MAX_TITLE ? first.slice(0, MAX_TITLE) + '…' : first
+
+      const assistantText = (typeof data?.answer === 'string' ? data.answer : '').trim()
+        || 'The backend returned an empty answer. Check the backend log.'
+
+      if (!title.value) {
+        title.value = question.length > MAX_TITLE ? question.slice(0, MAX_TITLE) + '…' : question
+      }
+
       messages.value.push({
         role: 'assistant',
         text: assistantText,
-        citations: data.citations || [],
+        citations: data?.citations || [],
         openCitation: null,
-        intent: data.intent,
+        intent: data?.intent,
       })
-      await saveSession(messages.value, text)
+      saveSession()
     } catch (e) {
+      if (myGeneration !== generation) return // cancelled on purpose: stay silent
       messages.value.push({
         role: 'assistant',
         text: errorMessage(e),
@@ -57,7 +81,10 @@ export const useChatStore = defineStore('chat', () => {
         openCitation: null,
       })
     } finally {
-      asking.value = false
+      if (myGeneration === generation) {
+        asking.value = false
+        controller = null
+      }
     }
   }
 
@@ -72,8 +99,10 @@ export const useChatStore = defineStore('chat', () => {
 
     sessionId.value = savedId
     if (savedTitle) title.value = savedTitle
+    const myGeneration = generation
     try {
       const history = await getSessionMessages(savedId)
+      if (myGeneration !== generation) return
       if (history.length) {
         messages.value = history.map((m) => ({
           role: m.role,
@@ -84,18 +113,32 @@ export const useChatStore = defineStore('chat', () => {
         }))
       }
     } catch {
-      // Session gone or backend unreachable: start fresh silently.
+      if (myGeneration !== generation) return
       sessionId.value = null
       sessionStorage.removeItem(SESSION_KEY)
       sessionStorage.removeItem(TITLE_KEY)
     }
   }
 
+  // Open another saved chat from the sidebar.
+  async function openSession(id) {
+    cancelPending()
+    messages.value = []
+    title.value = ''
+    sessionId.value = id
+    restored.value = false
+    sessionStorage.setItem(SESSION_KEY, id)
+    sessionStorage.removeItem(TITLE_KEY)
+    await restore()
+  }
+
   function toggleCitation(message, citation) {
     message.openCitation = message.openCitation === citation ? null : citation
   }
 
+  // "New chat" / "Clear conversation": drop any pending question too.
   function clear() {
+    cancelPending()
     messages.value = []
     title.value = ''
     sessionId.value = null
@@ -104,5 +147,8 @@ export const useChatStore = defineStore('chat', () => {
     sessionStorage.removeItem(TITLE_KEY)
   }
 
-  return { messages, asking, sessionId, title, restored, ask, restore, toggleCitation, clear }
+  return {
+    messages, asking, sessionId, title, restored,
+    ask, restore, openSession, toggleCitation, clear,
+  }
 })

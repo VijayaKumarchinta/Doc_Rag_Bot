@@ -25,7 +25,7 @@ def parse_pdf(path, *, document_id, source_file):
             text = clean_pdf_page_text(page.get_text('text'))
             if not text:
                 continue
-            segments.append(text_segment(  # noqa: F841 - text_segment is the contract chunker expects
+            segments.append(text_segment(
                 text,
                 document_id=document_id,
                 source_file=source_file,
