@@ -167,13 +167,7 @@ function openDrawer(name) {
 function switchSession(id) {
   drawer.value = ''
   if (id === chat.sessionId) return
-  chat.sessionId = id
-  try {
-    sessionStorage.setItem('rag_session_id', id)
-  } catch {
-    /* storage unavailable */
-  }
-  chat.restore()
+  chat.openSession(id)
 }
 
 function newChat() {
