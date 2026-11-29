@@ -212,6 +212,7 @@ watch(
     await nextTick()
     if (scrollBox.value) scrollBox.value.scrollTop = scrollBox.value.scrollHeight
   },
+  { flush: 'post' },
 )
 
 onMounted(() => {

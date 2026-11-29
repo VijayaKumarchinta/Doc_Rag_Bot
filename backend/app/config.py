@@ -22,7 +22,7 @@ class Config:
     EMBEDDING_DIMENSION = _int_env('EMBEDDING_DIMENSION', 1024)
 
     UPLOAD_DIR = os.getenv('UPLOAD_DIR', 'data/uploads')
-    MAX_CONTENT_LENGTH = _int_env('MAX_CONTENT_LENGTH', 20 * 1024 * 1024)
+    MAX_CONTENT_LENGTH = _int_env('MAX_CONTENT_LENGTH', 25 * 1024 * 1024)
 
     CHUNK_SIZE = _int_env('CHUNK_SIZE', 512)
     CHUNK_OVERLAP = _int_env('CHUNK_OVERLAP', 50)

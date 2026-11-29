@@ -102,9 +102,12 @@ export function useSessionIndex(chat) {
   watch(
     () => (chat.messages || []).length,
     () => {
+      // Debounce: only track/touch when message count actually changes
+      // to avoid HMR loops from rapid re-renders.
       track()
       touch()
     },
+    { flush: 'post' },
   )
 
   return { sessions, rename, remove }

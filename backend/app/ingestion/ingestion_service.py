@@ -1,3 +1,4 @@
+import json
 import os
 import time
 import traceback
@@ -109,7 +110,10 @@ def ingest(doc_id, filename, file_type):
         }
 
 def segments_as_json(doc_id, filename, file_type):
+    """Debug helper: serialise raw segments to JSON (not used by the upload path)."""
     return json.dumps(parse_document(doc_id, filename, file_type), indent=2)
 
+
 def chunks_as_json(doc_id, filename, file_type):
+    """Debug helper: serialise chunked segments to JSON (not used by the upload path)."""
     return json.dumps(chunk_document(doc_id, filename, file_type), indent=2)

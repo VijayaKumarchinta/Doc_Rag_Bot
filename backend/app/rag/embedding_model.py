@@ -11,7 +11,11 @@ def _get_model():
     if _model is None:
         with _lock:
             if _model is None:
-                _model = SentenceTransformer(Config.EMBEDDING_MODEL, device='cpu')
+                _model = SentenceTransformer(
+                    Config.EMBEDDING_MODEL,
+                    device='cpu',
+                    model_kwargs={'dtype': 'float32'},
+                )
     return _model
 
 def dim():
