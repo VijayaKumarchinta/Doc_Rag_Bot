@@ -31,10 +31,9 @@ export const useChatStore = defineStore('chat', () => {
     asking.value = false
   }
 
-  function saveSession() {
-    if (sessionId.value) {
-      sessionStorage.setItem(SESSION_KEY, sessionId.value)
-      sessionStorage.setItem(TITLE_KEY, title.value)
+  function ensureSession() {
+    if (!sessionId.value) {
+      sessionId.value = sessionStorage.getItem(SESSION_KEY) || crypto.randomUUID()
     }
   }
 
@@ -42,6 +41,7 @@ export const useChatStore = defineStore('chat', () => {
     const question = text.trim()
     if (!question || asking.value) return
 
+    ensureSession()
     const myGeneration = generation
     controller = new AbortController()
     const { signal } = controller
@@ -55,6 +55,8 @@ export const useChatStore = defineStore('chat', () => {
 
       if (data?.session_id) {
         sessionId.value = data.session_id
+      } else {
+        sessionId.value = sessionStorage.getItem(SESSION_KEY) || sessionId.value
       }
 
       const assistantText = (typeof data?.answer === 'string' ? data.answer : '').trim()
@@ -99,6 +101,7 @@ export const useChatStore = defineStore('chat', () => {
 
     sessionId.value = savedId
     if (savedTitle) title.value = savedTitle
+    if (savedId !== sessionId.value) sessionId.value = savedId
     const myGeneration = generation
     try {
       const history = await getSessionMessages(savedId)
