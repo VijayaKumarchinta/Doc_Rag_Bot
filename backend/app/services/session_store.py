@@ -1,15 +1,7 @@
-import psycopg2
 import psycopg2.extras
 from uuid import UUID
 
-from ..config import Config
-
-
-def _connect():
-    conn = psycopg2.connect(Config.DATABASE_URL)
-    with conn.cursor() as cur:
-        cur.execute('SET search_path TO rag, public')
-    return conn
+from ..db import connection as _connect
 
 
 def is_valid_session_id(raw):

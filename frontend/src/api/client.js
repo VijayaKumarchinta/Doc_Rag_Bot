@@ -3,7 +3,8 @@ import axios from 'axios'
 // Vite proxies /api to the Flask backend (see vite.config.js). The same
 // baseURL is used for the production build, so there is a single export of
 // `api` and no duplicate declaration.
-const api = axios.create({ baseURL: '/api' })
+// Without a timeout a hung backend leaves the UI spinning forever.
+const api = axios.create({ baseURL: '/api', timeout: 60000 })
 
 export async function listDocuments() {
   const { data } = await api.get('/documents')
@@ -13,7 +14,9 @@ export async function listDocuments() {
 export async function uploadDocument(file) {
   const formData = new FormData()
   formData.append('file', file)
-  const { data } = await api.post('/documents/upload', formData)
+  // Ingestion now runs in the background, so this resolves as soon as the file
+  // is stored. The longer timeout only covers a slow link for a large file.
+  const { data } = await api.post('/documents/upload', formData, { timeout: 180000 })
   return data
 }
 

@@ -97,12 +97,7 @@
             <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
           </button>
         </div>
-        <UploadPanel
-          ref="uploadPanel"
-          @upload-started="docs.uploading = true"
-          @upload-finished="docs.uploading = false"
-          @upload-error="docs.error = $event"
-        />
+        <UploadPanel ref="uploadPanel" />
         <DocumentList :highlighted-id="docs.highlightedId" />
         <p v-if="docs.error && !docs.documents.length" class="error" role="alert">{{ docs.error }}</p>
         <p v-if="docs.confirmingId" class="confirm" role="alertdialog">

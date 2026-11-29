@@ -20,10 +20,10 @@
       aria-label="Select documents"
       @change="onPick"
     />
-    <p v-if="store.uploading" class="status" role="status">
-      <span class="spinner" aria-hidden="true"></span>{{ store.polling ? 'Uploaded. Indexing…' : 'Uploading and indexing…' }}
+    <p v-if="store.uploading || store.indexing" class="status" role="status">
+      <span class="spinner" aria-hidden="true"></span>{{ store.uploading ? 'Uploading…' : 'Indexing…' }}
     </p>
-    <p v-if="error" class="err" role="alert">{{ error }}</p>
+    <p v-if="error || store.error" class="err" role="alert">{{ error || store.error }}</p>
   </div>
 </template>
 
@@ -32,7 +32,6 @@ import { ref } from 'vue'
 import { useDocumentsStore } from '../stores/documents'
 import { ACCEPT, validateFiles } from '../utils/files'
 
-const emit = defineEmits(['upload-started', 'upload-finished', 'upload-error'])
 const store = useDocumentsStore()
 const dragging = ref(false)
 const error = ref('')
@@ -46,14 +45,10 @@ async function handle(files) {
   const { valid, errors } = validateFiles(files)
   error.value = errors.join(' ')
   if (!valid.length) return
-  emit('upload-started')
   try {
     await store.upload(valid)
   } catch (e) {
     error.value = (e && e.message) || 'Upload failed. Please try again.'
-    emit('upload-error', error.value)
-  } finally {
-    emit('upload-finished')
   }
 }
 

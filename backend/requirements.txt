@@ -1,4 +1,4 @@
-﻿Flask
+Flask
 Flask-Cors
 python-dotenv
 
@@ -6,12 +6,12 @@ PyMuPDF
 pdfplumber
 pandas
 openpyxl
+xlrd
 
 llama-index-core
 llama-index-vector-stores-postgres
 llama-index-embeddings-huggingface
-llama-index-llms-google-genai
-
+llama-index-llms-ollama
 
 sentence-transformers
 transformers

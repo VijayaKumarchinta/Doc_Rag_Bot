@@ -1,6 +1,23 @@
+import logging
+
 import pdfplumber
 
 from .normalizer import text_segment, rows_to_tsv
+
+
+class _DropFontBBoxWarnings(logging.Filter):
+    """Drop the harmless per-font FontBBox warning emitted by pdfminer.
+
+    The message means a font descriptor has no usable bounding box; the
+    extracted text is unaffected. It is logged once per font, so a normal PDF
+    fills the console with identical lines.
+    """
+
+    def filter(self, record):
+        return 'Could not get FontBBox' not in record.getMessage()
+
+
+logging.getLogger('pdfminer.pdffont').addFilter(_DropFontBBoxWarnings())
 
 def parse_pdf_tables(path, *, document_id, source_file):
     segments = []

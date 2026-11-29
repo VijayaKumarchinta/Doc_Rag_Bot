@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import {
   listDocuments,
   uploadDocument,
@@ -7,28 +7,67 @@ import {
   errorMessage,
 } from '../api/client'
 
+const POLL_INTERVAL_MS = 2000
+// Embedding runs on CPU and a large PDF can take a while; 150 polls is ~5 min.
+const MAX_POLLS = 150
+const MAX_REFRESH_FAILURES = 3
+
+const isIndexing = (doc) => doc.status === 'pending' || doc.status === 'processing'
+
 export const useDocumentsStore = defineStore('documents', () => {
   const documents = ref([])
   const uploading = ref(false)
+  const polling = ref(false)
   const error = ref('')
   const highlightedId = ref(null)
   const confirmingId = ref(null)
-  const polling = ref(false)
 
-  async function refresh() {
-    let ok = false
+  // Ingestion happens on the backend after the upload request returns, so the
+  // UI must distinguish "sending the file" from "backend is indexing it".
+  const indexing = computed(() => documents.value.some(isIndexing))
+
+  let pollToken = 0
+  const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+
+  async function refresh({ keepError = false } = {}) {
     try {
       documents.value = await listDocuments()
-      ok = true
-      error.value = ''
+      if (!keepError) error.value = ''
+      return true
     } catch (e) {
       // Keep the last-known-good list if the backend is down; only surface a
       // new message when we come back online with nothing to show.
-      if (!ok && documents.value.length === 0) {
+      if (documents.value.length === 0) {
         error.value = errorMessage(e)
       }
+      return false
+    }
+  }
+
+  function stopPolling() {
+    pollToken += 1
+    polling.value = false
+  }
+
+  async function pollUntilSettled() {
+    if (polling.value) return
+    const token = ++pollToken
+    polling.value = true
+    let failures = 0
+    try {
+      for (let attempt = 0; attempt < MAX_POLLS; attempt += 1) {
+        await delay(POLL_INTERVAL_MS)
+        if (token !== pollToken) return
+        failures = (await refresh({ keepError: true })) ? 0 : failures + 1
+        if (failures >= MAX_REFRESH_FAILURES) {
+          error.value =
+            'Lost contact with the server while indexing. Check that the backend is running, then reopen the documents panel.'
+          break
+        }
+        if (!documents.value.some(isIndexing)) break
+      }
     } finally {
-      uploading.value = false
+      if (token === pollToken) polling.value = false
     }
   }
 
@@ -36,36 +75,24 @@ export const useDocumentsStore = defineStore('documents', () => {
     if (!files.length) return
     uploading.value = true
     error.value = ''
+    const failures = []
+
     try {
+      // One rejected file must not stop the rest of the selection.
       for (const file of files) {
-        await uploadDocument(file)
+        try {
+          await uploadDocument(file)
+        } catch (e) {
+          failures.push(`${file.name}: ${errorMessage(e)}`)
+        }
       }
-      // Refresh immediately after upload completes (backend processed synchronously).
-      await refresh()
-      // Poll for status changes until all docs reach a terminal state.
-      polling.value = true
-      await pollUntilReady()
-      polling.value = false
-    } catch (e) {
-      error.value = errorMessage(e)
     } finally {
       uploading.value = false
     }
-  }
 
-  // Poll the document list until every document is in a terminal state
-  // (embedded or failed). This keeps the UI in sync when ingestion takes
-  // longer than a single round-trip.
-  async function pollUntilReady(opts = {}) {
-    if (opts.pollCount === undefined) opts.pollCount = 0
-    if (opts.pollCount > 40) return // ~2 minutes at 3s intervals
-    const ready = documents.value.every(
-      (d) => d.status === 'embedded' || d.status === 'failed',
-    )
-    if (ready) return
-    await new Promise((r) => setTimeout(r, 3000))
     await refresh()
-    return pollUntilReady({ pollCount: opts.pollCount + 1 })
+    if (failures.length) error.value = failures.join(' ')
+    if (documents.value.some(isIndexing)) pollUntilSettled()
   }
 
   function setUploadError(message) {
@@ -98,13 +125,16 @@ export const useDocumentsStore = defineStore('documents', () => {
   return {
     documents,
     uploading,
+    polling,
+    indexing,
     error,
     highlightedId,
     confirmingId,
-    polling,
     refresh,
     upload,
     remove,
     highlight,
+    stopPolling,
+    setUploadError,
   }
 })

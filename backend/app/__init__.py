@@ -1,18 +1,55 @@
+import logging
 import os
 
 from flask import Flask
 from .api.health_routes import health_bp
 from .api.document_routes import documents_bp
 from .api.chat_routes import chat_bp
-from .services.chat_service import ChatService
 from .config import Config
 from .extensions import cors
 
+_logging_configured = False
+
+
+def _configure_logging():
+    """Send application logs to backend/logs/app.log as well as the console."""
+    global _logging_configured
+    if _logging_configured:
+        return
+    _logging_configured = True
+
+    log_dir = os.path.join(
+        os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'logs'
+    )
+    try:
+        os.makedirs(log_dir, exist_ok=True)
+        handler = logging.FileHandler(
+            os.path.join(log_dir, 'app.log'), encoding='utf-8', delay=True
+        )
+    except OSError:
+        # A read-only checkout must not stop the app from starting.
+        handler = logging.StreamHandler()
+
+    handler.setFormatter(logging.Formatter(
+        '%(asctime)s %(levelname)-7s %(name)s: %(message)s'
+    ))
+    handler.setLevel(logging.INFO)
+
+    app_logger = logging.getLogger('app')
+    app_logger.setLevel(logging.INFO)
+    if not app_logger.handlers:
+        app_logger.addHandler(handler)
+
+
 def create_app(config_class=Config):
+    _configure_logging()
+
     app = Flask(__name__)
     app.config.from_object(config_class)
 
-    app.config['MAX_CONTENT_LENGTH'] = int(app.config.get('MAX_CONTENT_LENGTH', 20 * 1024 * 1024))
+    app.config['MAX_CONTENT_LENGTH'] = int(
+        app.config.get('MAX_CONTENT_LENGTH', 25 * 1024 * 1024)
+    )
 
     os.makedirs(app.config['UPLOAD_DIR'], exist_ok=True)
 
@@ -24,7 +61,8 @@ def create_app(config_class=Config):
 
     @app.errorhandler(413)
     def too_large(_e):
-        return {'error': 'File too large'}, 413
+        limit_mb = app.config['MAX_CONTENT_LENGTH'] // (1024 * 1024)
+        return {'error': f'File too large. The limit is {limit_mb} MB per file'}, 413
 
     @app.errorhandler(404)
     def not_found(_e):
@@ -34,4 +72,5 @@ def create_app(config_class=Config):
     def server_error(_e):
         return {'error': 'Internal server error'}, 500
 
+    app.logger.info('application created (upload dir %s)', app.config['UPLOAD_DIR'])
     return app

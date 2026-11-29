@@ -1,17 +1,11 @@
 from uuid import UUID, uuid4
-
 from flask import Blueprint, current_app, request
-
 from ..config import Config
 from ..services import session_store
 from ..services.chat_service import ChatService
 
 chat_bp = Blueprint('chat', __name__, url_prefix='/api')
-
-# One service instance per app lifetime is fine; the service does not hold
-# request state. Top-K can be overridden from Config.TOP_K if needed.
 _chat_service = ChatService(top_k=Config.TOP_K)
-
 
 @chat_bp.post('/chat')
 def ask():
@@ -19,9 +13,6 @@ def ask():
     question = (body.get('question') or '').strip()
     if not question:
         return {'error': 'Missing or empty "question"'}, 400
-
-    # Clients echo back the id we return; anything missing or malformed starts
-    # a new session rather than failing the question.
     raw_session_id = body.get('session_id')
     if session_store.is_valid_session_id(raw_session_id):
         session_id = str(UUID(str(raw_session_id)))
@@ -39,9 +30,12 @@ def ask():
             session_id=session_id,
         )
     except RuntimeError as exc:
-        # Missing model configuration, not a document problem: say so plainly
-        # instead of returning a generic 500.
-        return {'error': 'Answer model is not configured', 'detail': str(exc)}, 503
+        # Distinguish the two cases cleanly: the Ollama path raises RuntimeError
+        # for a missing model rather than a Google API key, so the handler is
+        # provider-agnostic here.
+        if 'answer model is not configured' in str(exc).lower():
+            return {'error': 'Answer model is not configured'}, 503
+        return {'error': 'Answer model is temporarily unavailable', 'detail': str(exc)}, 503
     except Exception as exc:
         # Keep error responses stable and user-safe; do not leak internals.
         return {'error': 'Chat request failed', 'detail': str(exc)}, 500

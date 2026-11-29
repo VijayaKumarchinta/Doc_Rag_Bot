@@ -13,6 +13,7 @@
           </span>
           <span class="type">{{ doc.file_type }}</span>
         </span>
+        <span v-if="doc.status === 'failed' && doc.error" class="doc-error">{{ doc.error }}</span>
       </article>
       <button
         type="button"
@@ -48,6 +49,7 @@ li.highlighted { border-color: var(--primary); background: var(--info-tint); }
 .name { font-size: 0.82rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .meta { display: flex; align-items: center; gap: 0.4rem; font-size: 0.7rem; color: var(--muted); }
 .type { text-transform: uppercase; }
+.doc-error { font-size: 0.68rem; line-height: 1.35; color: var(--error); overflow-wrap: anywhere; }
 .badge { display: inline-flex; align-items: center; gap: 0.3rem; padding: 0.05rem 0.4rem; border-radius: 0.35rem; font-size: 0.68rem; }
 .badge.embedded { background: #dcfce7; color: #166534; }
 .badge.processing, .badge.pending { background: #fef9c3; color: #854d0e; }

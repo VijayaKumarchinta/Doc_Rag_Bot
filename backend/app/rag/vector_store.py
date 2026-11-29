@@ -1,17 +1,17 @@
 import json
-import psycopg2
+
 import psycopg2.extras
 
 from pgvector import Vector
-from pgvector.psycopg2 import register_vector
+
 from ..config import Config
+from ..db import connection
+
 
 def _connect():
-    conn = psycopg2.connect(Config.DATABASE_URL)
-    with conn.cursor() as cur:
-        cur.execute('SET search_path TO rag, public')
-    register_vector(conn)
-    return conn
+    # Vectors are sent and returned as pgvector types, so the connection needs
+    # the pgvector adapter registered before any query runs.
+    return connection(with_pgvector=True)
 
 def delete_by_document(document_id):
     with _connect() as conn, conn.cursor() as cur:

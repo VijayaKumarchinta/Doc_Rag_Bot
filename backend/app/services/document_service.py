@@ -1,21 +1,30 @@
 import os
 import uuid
-import psycopg2
+
 import psycopg2.extras
 
 from ..config import Config
+from ..db import connection as _connect
 from ..utils.file_validation import validate_upload
 from ..utils.file_hash import sha256_of_stream
 
 ALLOWED_EXTENSIONS = {'.pdf', '.xlsx', '.xls', '.csv'}
 
+_DOCUMENT_COLUMNS = 'id, filename, file_hash, file_type, status, error, uploaded_at'
 
 
-def _connect():
-    conn = psycopg2.connect(Config.DATABASE_URL)
-    with conn.cursor() as cur:
-        cur.execute('SET search_path TO rag, public')
-    return conn
+def _safe_filename(filename):
+    """Keep only the file name: a client-supplied path must never be joined."""
+    name = os.path.basename(str(filename or '').replace('\\', '/'))
+    name = name.replace('\x00', '').strip()
+    return name or 'document'
+
+
+def _queue_ingest(doc_id, filename, file_type):
+    """Start ingestion in the background; imported lazily to keep startup fast."""
+    from ..ingestion.ingestion_service import submit_ingest
+    return submit_ingest(doc_id, filename, file_type)
+
 
 def _row_to_dict(row):
     return {
@@ -24,16 +33,18 @@ def _row_to_dict(row):
         'file_hash': row['file_hash'],
         'file_type': row['file_type'],
         'status': row['status'],
+        'error': row['error'],
         'uploaded_at': row['uploaded_at'].isoformat(),
     }
+
 
 def list_documents():
     with _connect() as conn, conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cur:
         cur.execute(
-            'SELECT id, filename, file_hash, file_type, status, uploaded_at '
-            'FROM documents ORDER BY uploaded_at DESC'
+            f'SELECT {_DOCUMENT_COLUMNS} FROM documents ORDER BY uploaded_at DESC'
         )
         return [_row_to_dict(r) for r in cur.fetchall()]
+
 
 def get_document(doc_id):
     try:
@@ -42,12 +53,12 @@ def get_document(doc_id):
         return None
     with _connect() as conn, conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cur:
         cur.execute(
-            'SELECT id, filename, file_hash, file_type, status, uploaded_at '
-            'FROM documents WHERE id = %s',
+            f'SELECT {_DOCUMENT_COLUMNS} FROM documents WHERE id = %s',
             (doc_id,),
         )
         row = cur.fetchone()
         return _row_to_dict(row) if row else None
+
 
 def delete_document(doc_id):
     doc = get_document(doc_id)
@@ -65,7 +76,9 @@ def delete_document(doc_id):
             pass
     return True
 
+
 def upload_document(file_storage, filename, mimetype):
+    filename = _safe_filename(filename)
     file_storage.stream.seek(0, os.SEEK_END)
     size = file_storage.stream.tell()
     file_storage.stream.seek(0)
@@ -88,48 +101,43 @@ def upload_document(file_storage, filename, mimetype):
 
     with _connect() as conn, conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cur:
         cur.execute(
-            'SELECT id, filename, file_hash, file_type, status, uploaded_at '
-            'FROM documents WHERE file_hash = %s',
+            f'SELECT {_DOCUMENT_COLUMNS} FROM documents WHERE file_hash = %s',
             (file_hash,),
         )
         existing = cur.fetchone()
+
     if existing:
         doc = _row_to_dict(existing)
         # Re-run ingestion for documents left unembedded by an interrupted
         # upload (status 'pending'/'processing'/'failed'); otherwise the
         # duplicate short-circuit would keep them without vectors forever.
         if doc['status'] != 'embedded':
-            from ..ingestion.ingestion_service import ingest
-            ingestion_result = ingest(doc['id'], doc['filename'], doc['file_type'])
-            doc['status'] = ingestion_result['status']
-            return {
-                'duplicate': True,
-                'document': doc,
-                'ingestion': ingestion_result,
-            }
+            _queue_ingest(doc['id'], doc['filename'], doc['file_type'])
+            doc['status'] = 'processing'
+            doc['error'] = None
         return {'duplicate': True, 'document': doc}
 
     os.makedirs(Config.UPLOAD_DIR, exist_ok=True)
-
-    with _connect() as conn, conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cur:
-        cur.execute(
-            'INSERT INTO documents (filename, file_hash, file_type, status) '
-            'VALUES (%s, %s, %s, %s) '
-            'RETURNING id, filename, file_hash, file_type, status, uploaded_at',
-            (filename, file_hash, file_type, 'pending'),
-        )
-        row = cur.fetchone()
-
-    disk_path = os.path.join(Config.UPLOAD_DIR, f"{str(row['id'])}_{filename}")
+    doc_id = str(uuid.uuid4())
+    disk_path = os.path.join(Config.UPLOAD_DIR, f'{doc_id}_{filename}')
     file_storage.save(disk_path)
 
-    from ..ingestion.ingestion_service import ingest
-    ingestion_result = ingest(str(row['id']), filename, file_type)
+    try:
+        with _connect() as conn, conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cur:
+            cur.execute(
+                'INSERT INTO documents (id, filename, file_hash, file_type, status) '
+                'VALUES (%s, %s, %s, %s, %s) '
+                f'RETURNING {_DOCUMENT_COLUMNS}',
+                (doc_id, filename, file_hash, file_type, 'processing'),
+            )
+            row = cur.fetchone()
+    except Exception:
+        # An orphan file would keep the hash occupied and hide the real error.
+        try:
+            os.remove(disk_path)
+        except OSError:
+            pass
+        raise
 
-    doc = _row_to_dict(row)
-    doc['status'] = ingestion_result['status']
-    return {
-        'duplicate': False,
-        'document': doc,
-        'ingestion': ingestion_result,
-    }
+    _queue_ingest(doc_id, filename, file_type)
+    return {'duplicate': False, 'document': _row_to_dict(row)}

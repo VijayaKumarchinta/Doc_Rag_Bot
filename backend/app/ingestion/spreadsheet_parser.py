@@ -63,8 +63,22 @@ def parse_csv(path, *, document_id, source_file):
     return _emit_frame(df, document_id=document_id, source_file=source_file, file_type='csv')
 
 
+def _excel_engine(path):
+    # openpyxl only reads the modern .xlsx container; legacy .xls needs xlrd.
+    return 'xlrd' if str(path).lower().endswith('.xls') else 'openpyxl'
+
+
 def parse_excel(path, *, document_id, source_file):
-    sheets = pd.read_excel(path, sheet_name=None, engine='openpyxl')
+    try:
+        sheets = pd.read_excel(path, sheet_name=None, engine=_excel_engine(path))
+    except ImportError as error:
+        raise ValueError(
+            'Reading .xls files requires the xlrd package. '
+            'Install it with: pip install xlrd'
+        ) from error
+    except Exception as error:
+        raise ValueError(f'Could not read the Excel file: {error}') from error
+
     out = []
     for name, df in sheets.items():
         out.extend(_emit_frame(
