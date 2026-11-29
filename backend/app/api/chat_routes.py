@@ -3,6 +3,7 @@ from flask import Blueprint, current_app, request
 from ..config import Config
 from ..services import session_store
 from ..services.chat_service import ChatService
+from ..services.session_store import create_session
 
 chat_bp = Blueprint('chat', __name__, url_prefix='/api')
 _chat_service = ChatService(top_k=Config.TOP_K)
@@ -22,6 +23,12 @@ def ask():
     document_ids = body.get('document_ids')
     if document_ids is not None:
         document_ids = list(document_ids)
+
+    # Every chat request needs a session row in chat_sessions: chat_messages
+    # has a FK to chat_sessions, so without this the turn insert fails with a
+    # ForeignKeyViolation and the answer is discarded (HTTP 500), which is why
+    # the conversation appears to vanish.
+    create_session(session_id)
 
     try:
         result = _chat_service.answer(

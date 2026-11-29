@@ -53,3 +53,25 @@ def append_turn(session_id: str, question: str, answer: str) -> bool | None:
         )
         conn.commit()
     return True
+
+
+def create_session(session_id: str) -> bool:
+    """Ensure a chat session row exists, creating it if needed.
+
+    ``chat_messages.session_id`` has a foreign key to ``chat_sessions.id``, so a
+    turn cannot be persisted unless the session exists first. Creating it on the
+    read path keeps the session alive across refreshes and prevents the 500
+    that silently dropped a user's answer.
+    """
+    try:
+        UUID(session_id)
+    except (TypeError, ValueError):
+        return False
+
+    with _connect() as conn, conn.cursor() as cur:
+        cur.execute(
+            'INSERT INTO chat_sessions (id) VALUES (%s) ON CONFLICT (id) DO NOTHING',
+            (session_id,),
+        )
+        conn.commit()
+        return cur.rowcount > 0
