@@ -13,6 +13,9 @@ backend/data/uploads/*
 # Flask debug logs (dev artifacts, not source)
 backend/.flask-*.log
 
+# Backend runtime logs
+*.log
+
 # Inspection scripts - review before use, not committed source.
 scripts/
 
