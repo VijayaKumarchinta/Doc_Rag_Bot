@@ -4,6 +4,7 @@ import sys
 
 from app import create_app
 from app.ingestion.ingestion_service import resume_pending_ingestions
+from app.rag.answer_service import start_warm_up
 from app.rag.embedding_model import start_warm_up
 
 HOST = os.getenv('HOST', '127.0.0.1')
@@ -52,6 +53,13 @@ if __name__ == '__main__':
     # also the only one that should hold a warm copy of the embedding model.
     if not USE_RELOADER or is_reloader_child:
         if WARM_EMBEDDING:
+            start_warm_up()
+        # The Ollama generation model (~30 s on first use) is the live chat's
+        # critical path: if it loads mid-request the HTTP timeout turns it into
+        # a 500. Warming it on a daemon thread at startup moves that cost out
+        # of the request, which is what made the "timed out" 500s. Set
+        # ANSWER_WARMUP=0 to skip it (e.g. on CI).
+        if os.getenv('ANSWER_WARMUP', '1').lower() not in ('0', 'false', 'no'):
             start_warm_up()
         resume_pending_ingestions()
 
