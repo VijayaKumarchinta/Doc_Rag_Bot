@@ -36,16 +36,13 @@ export const useDocumentsStore = defineStore('documents', () => {
     uploading.value = true
     error.value = ''
     try {
-      const bad = files.some((f) => {
-        const ext = '.' + f.name.split('.').pop().toLowerCase()
-        return ![ '.pdf', '.xlsx', '.xls', '.csv' ].includes(ext)
-      })
-      if (bad) {
-        error.value = 'Only .pdf, .xlsx, .xls, and .csv files can be uploaded.'
-      } else {
-        for (const file of files) {
-          await uploadDocument(file)
+      for (const file of files) {
+        const ext = '.' + file.name.split('.').pop().toLowerCase()
+        if (![ '.pdf', '.xlsx', '.xls', '.csv' ].includes(ext)) {
+          error.value = `${file.name} is not a supported document type (.pdf, .xlsx, .xls, .csv).`
+          continue
         }
+        await uploadDocument(file)
       }
     } finally {
       await refresh()

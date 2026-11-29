@@ -7,6 +7,10 @@ from ..config import Config
 from ..utils.file_validation import validate_upload
 from ..utils.file_hash import sha256_of_stream
 
+ALLOWED_EXTENSIONS = {'.pdf', '.xlsx', '.xls', '.csv'}
+
+
+
 def _connect():
     conn = psycopg2.connect(Config.DATABASE_URL)
     with conn.cursor() as cur:
@@ -66,13 +70,20 @@ def upload_document(file_storage, filename, mimetype):
     size = file_storage.stream.tell()
     file_storage.stream.seek(0)
 
+    # mimetype is the authoritative signal for the allow-list; extension is
+    # kept only for file_type mapping and storage naming.
     ext = validate_upload(
         filename=filename,
         content_length=size,
         mimetype=mimetype,
         max_bytes=Config.MAX_CONTENT_LENGTH,
     )
-    file_type = {'.pdf': 'pdf', '.xlsx': 'excel', '.csv': 'csv'}[ext]
+    file_type = {
+        '.pdf': 'pdf',
+        '.xlsx': 'excel',
+        '.xls': 'excel',
+        '.csv': 'csv',
+    }[ext]
     file_hash = sha256_of_stream(file_storage)
 
     with _connect() as conn, conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cur:

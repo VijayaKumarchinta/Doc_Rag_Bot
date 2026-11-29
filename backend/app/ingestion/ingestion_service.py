@@ -1,4 +1,6 @@
 import time
+import traceback
+
 import psycopg2
 
 from ..config import Config

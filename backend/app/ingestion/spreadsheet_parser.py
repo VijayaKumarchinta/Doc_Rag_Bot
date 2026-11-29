@@ -47,9 +47,14 @@ def _read_csv(path):
     last_error = None
     for encoding in CSV_ENCODINGS:
         try:
-            return pd.read_csv(path, encoding=encoding, sep=None, engine="python")
+            df = pd.read_csv(path, encoding=encoding, sep=None, engine="python")
         except (UnicodeDecodeError, pd.errors.ParserError, csv.Error) as error:
             last_error = error
+            continue
+        if df.empty:
+            last_error = ValueError("The CSV file has no data")
+            continue
+        return df
     raise ValueError(f"Could not read the CSV file: {last_error}")
 
 
