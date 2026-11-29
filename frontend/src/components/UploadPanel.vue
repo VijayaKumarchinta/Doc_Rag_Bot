@@ -1,155 +1,92 @@
 <template>
-  <div class="upload">
-    <div class="preview" aria-live="polite">
-      <span
-        v-for="file in previews"
-        :key="file.name + file.size"
-        class="preview-chip"
-      >
-        <span class="preview-name">{{ file.name }}</span>
-        <button
-          type="button"
-          class="preview-remove"
-          @click="removePreview(file.name)"
-          aria-label="Remove {{ file.name }}"
-        >×</button>
-      </span>
-    </div>
-    <div class="dropzone-wrap" role="group" aria-label="Upload document">
-      <label
-        class="dropzone"
-        :class="{ dragging }"
-        @dragover.prevent="onDragover"
-        @dragleave.prevent="dragging = false"
-        @drop.prevent="onDrop"
-      >
-        <input
-          ref="fileInput"
-          type="file"
-          accept=".pdf,.xlsx,.xls,.csv"
-          multiple
-          aria-label="Select documents"
-          @change="onPick"
-        />
-        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M12 18v-6"/><path d="M9 15l3-3 3 3"/></svg>
-        <strong tabindex="0" role="button" @keydown="onFileLabelKeydown" @click="fileInput.value?.click()">Choose files</strong>
-        <span aria-hidden="true">or drop PDF, Excel (.xlsx or .xls) or CSV here</span>
-      </label>
-    </div>
-    <p v-if="store.uploading" class="muted">Uploading and indexing…</p>
-    <p v-if="error" class="muted" role="alert">{{ error }}</p>
+  <div
+    class="upload"
+    :class="{ dragging }"
+    @dragover.prevent="dragging = true"
+    @dragleave.prevent.self="dragging = false"
+    @drop.prevent="onDrop"
+  >
+    <button type="button" class="add" :disabled="store.uploading" @click="pick">
+      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+      Add documents
+    </button>
+    <p class="hint">or drop PDF, Excel or CSV files here. 25 MB max each.</p>
+    <input
+      ref="fileInput"
+      type="file"
+      :accept="ACCEPT"
+      multiple
+      hidden
+      aria-label="Select documents"
+      @change="onPick"
+    />
+    <p v-if="store.uploading" class="status" role="status">
+      <span class="spinner" aria-hidden="true"></span> Uploading and indexing…
+    </p>
+    <p v-if="error" class="err" role="alert">{{ error }}</p>
   </div>
 </template>
 
 <script setup>
 import { ref } from 'vue'
 import { useDocumentsStore } from '../stores/documents'
+import { ACCEPT, validateFiles } from '../utils/files'
 
-const MAX_BYTES = 25 * 1024 * 1024
+const emit = defineEmits(['upload-started', 'upload-finished', 'upload-error'])
 const store = useDocumentsStore()
 const dragging = ref(false)
+const error = ref('')
 const fileInput = ref(null)
 
-// Files chosen but not yet uploaded, shown as removable preview chips above the
-// dropzone so the user can discard a bad file before it hits the backend.
-const previews = ref([])
-
-function removePreview(name) {
-  previews.value = previews.value.filter((f) => f.name !== name)
+function pick() {
+  fileInput.value?.click()
 }
 
-function invalidExtension(file) {
-  const ext = '.' + file.name.split('.').pop().toLowerCase()
-  return ![ '.pdf', '.xlsx', '.xls', '.csv' ].includes(ext)
-}
-
-function onDragover() {
-  dragging.value = true
-}
-
-// Keyboard users reach the file picker through the visible Choose files label;
-// keep the hidden input out of the tab order.
-function onFileLabelKeydown(event) {
-  if (event.key === 'Enter' || event.key === ' ' || event.key === 'Spacebar') {
-    event.preventDefault()
-    fileInput.value?.click()
+async function handle(files) {
+  const { valid, errors } = validateFiles(files)
+  error.value = errors.join(' ')
+  if (!valid.length) return
+  emit('upload-started')
+  try {
+    await store.upload(valid)
+  } catch (e) {
+    error.value = (e && e.message) || 'Upload failed. Please try again.'
+    emit('upload-error', error.value)
+  } finally {
+    emit('upload-finished')
   }
 }
 
 function onPick(event) {
-  const chosen = Array.from(event.target.files || [])
-  const accepted = []
-  for (const file of chosen) {
-    if (invalidExtension(file)) {
-      store.setUploadError(`${file.name} is not a supported document type (.pdf, .xlsx, .xls, .csv).`)
-      continue
-    }
-    if (file.size > MAX_BYTES) {
-      store.setUploadError(`${file.name} exceeds the 25 MB limit.`)
-      continue
-    }
-    accepted.push(file)
-  }
+  const files = Array.from(event.target.files || [])
   event.target.value = ''
-  if (accepted.length) {
-    store.upload(accepted)
-  }
+  if (files.length) handle(files)
 }
 
 function onDrop(event) {
   dragging.value = false
-  const chosen = Array.from(event.dataTransfer?.files || [])
-  const accepted = []
-  for (const file of chosen) {
-    if (invalidExtension(file)) {
-      store.setUploadError(`${file.name} is not a supported document type (.pdf, .xlsx, .xls, .csv).`)
-      continue
-    }
-    if (file.size > MAX_BYTES) {
-      store.setUploadError(`${file.name} exceeds the 25 MB limit.`)
-      continue
-    }
-    accepted.push(file)
-  }
-  store.upload(accepted)
+  const files = Array.from(event.dataTransfer?.files || [])
+  if (files.length) handle(files)
 }
+
+defineExpose({ pick })
 </script>
 
 <style scoped>
-.dropzone-wrap {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
+.upload {
+  display: flex; flex-direction: column; gap: 0.5rem; margin: 0.75rem;
+  padding: 0.75rem; border: 1px dashed var(--border); border-radius: var(--radius-sm);
 }
-.dropzone {
-  display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
-  align-items: center;
-  text-align: center;
-  padding: 1rem;
-  border: 1.5px dashed var(--border);
-  border-radius: var(--radius-xl);
-  cursor: pointer;
-  font-size: 0.8rem;
-  color: var(--muted);
-  background: var(--bg);
-  transition: border-color 0.15s ease, background 0.15s ease;
+.upload.dragging { border-color: var(--primary); background: var(--info-tint); }
+.add {
+  display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem;
+  padding: 0.55rem 0.75rem; border: 0; border-radius: var(--radius-sm);
+  background: var(--primary); color: #fff; font: inherit; font-size: 0.85rem; font-weight: 500; cursor: pointer;
 }
-.dropzone svg {
-  margin-bottom: 0.25rem;
-  color: var(--muted);
-}
-.dropzone.dragging,
-.dropzone:hover {
-  border-color: var(--primary);
-  background: var(--info-tint);
-}
-.dropzone strong {
-  color: var(--ink);
-}
-.muted {
-  color: var(--muted);
-  font-size: 0.8rem;
-}
+.add:hover:not(:disabled) { background: var(--primary-dark); }
+.add:disabled { opacity: 0.55; cursor: not-allowed; }
+.add:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.hint, .status { margin: 0; font-size: 0.75rem; color: var(--muted); text-align: center; }
+.status { display: flex; align-items: center; justify-content: center; gap: 0.4rem; }
+.err { margin: 0; font-size: 0.75rem; color: var(--error); }
 </style>
