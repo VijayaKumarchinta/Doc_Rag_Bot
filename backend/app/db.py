@@ -1,22 +1,7 @@
-"""Shared PostgreSQL connection handling.
-
-Using ``psycopg2.connect(...)`` as a context manager (``with conn:``) only
-commits or rolls back the transaction; it does **not** close the socket. Every
-call that did that left a server connection open until garbage collection, so a
-few minutes of status polling or a long ingest could exhaust the server's
-``max_connections`` (100 by default). The failure then showed up as random
-"connection already closed" / "connection is lost" errors while the backend
-still looked healthy.
-
-``connection()`` keeps the old commit-on-success / rollback-on-error behaviour
-and always closes the socket in ``finally``.
-"""
-
-from contextlib import contextmanager
-
 import psycopg2
 from pgvector.psycopg2 import register_vector
 
+from contextlib import contextmanager
 from .config import Config
 
 

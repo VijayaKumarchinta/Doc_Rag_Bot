@@ -1,6 +1,5 @@
 from collections import defaultdict
 
-
 def build_citations(retrieved):
     """Normalize retrieved excerpts into stable source citations.
 
@@ -40,7 +39,7 @@ def build_citations(retrieved):
 
         content = item.get("content") or ""
         snippet = _snippet(content)
-        label = _citation_label(md)
+        label = citation_label(md)
 
         out.append({
             "document_id": str(md.get("document_id") or ""),
@@ -54,7 +53,6 @@ def build_citations(retrieved):
 
     return out
 
-
 def _snippet(text: str, length: int = 120) -> str:
     text = text.strip()
     if len(text) <= length:
@@ -64,8 +62,8 @@ def _snippet(text: str, length: int = 120) -> str:
         return text[:length] + "…"
     return cut + "…"
 
-
-def _citation_label(metadata: dict) -> str:
+def citation_label(metadata: dict) -> str:
+    """Human-readable source label: file, type, page/sheet/rows and chunk."""
     parts = []
     if metadata.get("source_file"):
         parts.append(metadata["source_file"])

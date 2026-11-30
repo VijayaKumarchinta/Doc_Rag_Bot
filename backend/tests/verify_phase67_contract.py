@@ -84,7 +84,6 @@ def check_contract_for(rel: str, want: dict[str, list[str] | dict[str, list[str]
 
     problems: list[str] = []
     for name, expected in want.items():
-        # dotted name like ChatService.answer
         if "." in name:
             head, _, tail = name.partition(".")
             cls = funcs.get(head)
@@ -106,7 +105,6 @@ def check_contract_for(rel: str, want: dict[str, list[str] | dict[str, list[str]
             continue
 
         if isinstance(got, dict):
-            # class
             if expected != []:
                 for m, margs in expected.items():
                     if m not in got:

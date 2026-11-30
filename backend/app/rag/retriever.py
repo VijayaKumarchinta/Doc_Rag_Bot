@@ -6,13 +6,7 @@ from .vector_store import search
 
 _WORD = re.compile(r"[a-z0-9]+")
 
-# Embedding similarity is the primary relevance signal: the query and every
-# stored chunk are embedded with the same model, so their cosine score already
-# captures meaning (paraphrases included). A literal word match is a weak extra
-# signal — useful for names, IDs and numbers — so it can only nudge an excerpt
-# up the list, never outrank a clearly better semantic hit.
 _LEXICAL_BOOST = 0.02
-
 
 def retrieve(question, document_ids=None, *, top_k=None):
     """Return the most relevant stored excerpts for ``question``.
@@ -33,11 +27,8 @@ def retrieve(question, document_ids=None, *, top_k=None):
     ids = list(document_ids) if document_ids else None
 
     query_vector = embed_queries([question])[0]
-    # Fetch a wider pool than we return so the lexical nudge can re-order it
-    # without changing which excerpts are candidates.
-    candidates = search(query_vector, top_k=max(limit * 3, limit), document_ids=ids)
+    candidates = search(query_vector, top_k=limit * 3, document_ids=ids)
     return _rank(candidates, question)[:limit]
-
 
 def _rank(candidates, question):
     """Order excerpts by embedding similarity, nudged by literal word overlap."""

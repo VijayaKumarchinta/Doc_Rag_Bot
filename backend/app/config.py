@@ -1,11 +1,8 @@
 import os
 from pathlib import Path
+
 from dotenv import load_dotenv
 
-# ``load_dotenv()`` without a path searches for ``.env`` by walking the call
-# stack, which fails in the Flask debug reloader (each worker runs the same
-# module from ``-c`` and has no real frame). Point it at this file's directory
-# so the secret keys are available no matter where ``run.py`` was started from.
 ENV_PATH = Path(__file__).resolve().parent.parent.joinpath('.env')
 if ENV_PATH.is_file():
     load_dotenv(dotenv_path=str(ENV_PATH), override=True)
@@ -22,9 +19,6 @@ class Config:
 
     DATABASE_URL = os.getenv('DATABASE_URL')
 
-    # Local generation model. Gemini-specific configuration has been removed:
-    # the application no longer reaches the hosted Gemini API, and the local
-    # Ollama service needs no key.
     LLM_PROVIDER = os.getenv('LLM_PROVIDER', 'ollama').strip().lower()
     OLLAMA_MODEL = os.getenv('OLLAMA_MODEL', 'qwen3:1.7b')
     OLLAMA_BASE_URL = os.getenv('OLLAMA_BASE_URL', 'http://localhost:11434')

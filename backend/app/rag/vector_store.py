@@ -1,7 +1,6 @@
 import json
 
 import psycopg2.extras
-
 from pgvector import Vector
 
 from ..config import Config
@@ -9,9 +8,8 @@ from ..db import connection
 
 
 def _connect():
-    # Vectors are sent and returned as pgvector types, so the connection needs
-    # the pgvector adapter registered before any query runs.
     return connection(with_pgvector=True)
+
 
 def delete_by_document(document_id):
     with _connect() as conn, conn.cursor() as cur:
@@ -20,6 +18,7 @@ def delete_by_document(document_id):
             (document_id,),
         )
         return cur.rowcount
+
 
 def upsert_many(document_id, chunks_with_vectors):
     if not chunks_with_vectors:
@@ -42,6 +41,7 @@ def upsert_many(document_id, chunks_with_vectors):
             page_size=100,
         )
     return len(rows)
+
 
 def search(query_vector, top_k=None, document_ids=None):
     if top_k is None:
@@ -71,16 +71,3 @@ def search(query_vector, top_k=None, document_ids=None):
             }
             for r in cur.fetchall()
         ]
-
-def count():
-    with _connect() as conn, conn.cursor() as cur:
-        cur.execute('SELECT COUNT(*) FROM vector_records')
-        return int(cur.fetchone()[0])
-
-def count_for_document(document_id):
-    with _connect() as conn, conn.cursor() as cur:
-        cur.execute(
-            'SELECT COUNT(*) FROM vector_records WHERE document_id = %s',
-            (document_id,),
-        )
-        return int(cur.fetchone()[0])

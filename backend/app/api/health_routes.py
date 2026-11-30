@@ -1,6 +1,5 @@
 from flask import Blueprint, jsonify, current_app
 
-from ..config import Config
 from ..db import connection
 
 health_bp = Blueprint('health', __name__, url_prefix='/api')

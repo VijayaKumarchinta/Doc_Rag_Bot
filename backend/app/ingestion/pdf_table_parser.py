@@ -1,9 +1,7 @@
 import logging
-
 import pdfplumber
 
 from .normalizer import text_segment, rows_to_tsv
-
 
 class _DropFontBBoxWarnings(logging.Filter):
     """Drop the harmless per-font FontBBox warning emitted by pdfminer.
@@ -15,7 +13,6 @@ class _DropFontBBoxWarnings(logging.Filter):
 
     def filter(self, record):
         return 'Could not get FontBBox' not in record.getMessage()
-
 
 logging.getLogger('pdfminer.pdffont').addFilter(_DropFontBBoxWarnings())
 

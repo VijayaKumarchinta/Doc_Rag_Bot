@@ -24,6 +24,18 @@
         @input="autosize"
         @keydown.enter.exact.prevent="submit"
       ></textarea>
+
+      <div v-if="historyList.length" class="history" role="group" aria-label="Question history">
+        <button
+          v-for="h in historyList"
+          :key="h.id"
+          type="button"
+          class="hist-item"
+          @click="loadQuestion(h)"
+        >
+          {{ h.text.slice(0, 60) }}{{ h.text.length > 60 ? '…' : '' }}
+        </button>
+      </div>
       <button type="submit" class="send" :disabled="!canSend" aria-label="Send">
         <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>
       </button>
@@ -53,10 +65,6 @@ const docs = useDocumentsStore()
 
 const question = ref('')
 const scope = ref('')
-const mention = ref('')
-const mentionOpen = ref(false)
-const mentionIndex = ref(null)
-const mentionTimer = ref(null)
 const pending = ref([])
 const notice = ref('')
 const fileInput = ref(null)
@@ -66,9 +74,11 @@ const canSend = computed(
   () => !chat.asking && !docs.uploading && (question.value.trim() !== '' || pending.value.length > 0),
 )
 
+const historyList = computed(() => {
+  if (question.value.trim()) return []
+  return chat.questionHistory.slice(-8).reverse()
+})
 
-
-// Removing a selected document resets the scope back to all.
 watch(
   () => docs.documents.map((doc) => doc.id),
   (ids) => {
@@ -76,7 +86,10 @@ watch(
   },
 )
 
-
+function loadQuestion(entry) {
+  question.value = entry.text
+  field.value?.focus()
+}
 
 function pickFiles() {
   fileInput.value?.click()
@@ -128,11 +141,10 @@ async function submit() {
     return
   }
 
-  const target = scope.value ? [scope.value] : null
+  await chat.ask(text, scope.value ? [scope.value] : null)
   question.value = ''
   await nextTick()
   autosize()
-  await chat.ask(text, target)
   field.value?.focus()
 }
 </script>

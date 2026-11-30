@@ -1,26 +1,8 @@
-"""Answer generation through a local Ollama server (Qwen3:1.7B).
-
-Ollama's /api/chat endpoint is called directly instead of through
-llama-index so that every request option is explicit and the raw reply can be
-inspected. This fixes the "No answer was returned" case, where the model's
-reply text came back empty:
-
-* the system instruction is sent as a real ``system`` message (it used to be
-  split off and silently dropped);
-* Qwen3 thinking mode is switched off (``think: false``) so the output budget
-  is not spent on hidden reasoning;
-* any ``<think>...</think>`` text is stripped from the reply;
-* an empty reply is retried once with a larger budget and the ``/no_think``
-  switch, and if it is still empty a readable message is returned instead of
-  an empty string.
-"""
 import logging
 import re
 import threading
 import time
-
 import requests
-
 from ..config import Config
 from .prompt import PROMPT_SEPARATOR
 
@@ -38,10 +20,8 @@ _lock = threading.Lock()
 _ready = False
 _warmup_thread = None
 
-
 def _chat_url():
     return Config.OLLAMA_BASE_URL.rstrip('/') + '/api/chat'
-
 
 def _post_chat(model, messages, *, num_predict, timeout=None):
     """POST one non-streaming chat request and return Ollama's JSON reply."""
@@ -63,10 +43,8 @@ def _post_chat(model, messages, *, num_predict, timeout=None):
     response.raise_for_status()
     return response.json()
 
-
 def _clean(text):
     return _THINK_BLOCK.sub('', text or '').strip()
-
 
 def warm_up():
     """Load the answer model into Ollama now; safe to call repeatedly."""
@@ -89,15 +67,11 @@ def warm_up():
             Config.OLLAMA_MODEL, time.perf_counter() - started,
         )
 
-
 def _warm_up_safely():
     try:
         warm_up()
     except Exception:
-        # A failed warm-up must not stop the server; the first real request
-        # loads the model itself.
         log.exception('answer-model warm-up failed; the model will load on first use')
-
 
 def start_warm_up():
     """Warm the answer model on a daemon thread so startup stays fast."""

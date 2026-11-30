@@ -8,7 +8,6 @@ import {
 } from '../api/client'
 
 const POLL_INTERVAL_MS = 2000
-// Embedding runs on CPU and a large PDF can take a while; 150 polls is ~5 min.
 const MAX_POLLS = 150
 const MAX_REFRESH_FAILURES = 3
 
@@ -22,8 +21,6 @@ export const useDocumentsStore = defineStore('documents', () => {
   const highlightedId = ref(null)
   const confirmingId = ref(null)
 
-  // Ingestion happens on the backend after the upload request returns, so the
-  // UI must distinguish "sending the file" from "backend is indexing it".
   const indexing = computed(() => documents.value.some(isIndexing))
 
   let pollToken = 0
@@ -35,18 +32,11 @@ export const useDocumentsStore = defineStore('documents', () => {
       if (!keepError) error.value = ''
       return true
     } catch (e) {
-      // Keep the last-known-good list if the backend is down; only surface a
-      // new message when we come back online with nothing to show.
       if (documents.value.length === 0) {
         error.value = errorMessage(e)
       }
       return false
     }
-  }
-
-  function stopPolling() {
-    pollToken += 1
-    polling.value = false
   }
 
   async function pollUntilSettled() {
@@ -62,9 +52,9 @@ export const useDocumentsStore = defineStore('documents', () => {
         if (failures >= MAX_REFRESH_FAILURES) {
           error.value =
             'Lost contact with the server while indexing. Check that the backend is running, then reopen the documents panel.'
-          break
+          return
         }
-        if (!documents.value.some(isIndexing)) break
+        if (!documents.value.some(isIndexing)) return
       }
     } finally {
       if (token === pollToken) polling.value = false
@@ -78,7 +68,6 @@ export const useDocumentsStore = defineStore('documents', () => {
     const failures = []
 
     try {
-      // One rejected file must not stop the rest of the selection.
       for (const file of files) {
         try {
           await uploadDocument(file)
@@ -95,18 +84,9 @@ export const useDocumentsStore = defineStore('documents', () => {
     if (documents.value.some(isIndexing)) pollUntilSettled()
   }
 
-  function setUploadError(message) {
-    error.value = message
-  }
-
-  async function remove(id, opts = {}) {
-    if (opts.confirm === false) return
-    if (confirmingId.value) return
+  async function remove(id, { confirm = false } = {}) {
     confirmingId.value = id
-    if (!confirm(opts.message || 'Remove this document?')) {
-      confirmingId.value = null
-      return
-    }
+    if (!confirm) return
     error.value = ''
     try {
       await deleteDocument(id)
@@ -125,7 +105,6 @@ export const useDocumentsStore = defineStore('documents', () => {
   return {
     documents,
     uploading,
-    polling,
     indexing,
     error,
     highlightedId,
@@ -134,7 +113,5 @@ export const useDocumentsStore = defineStore('documents', () => {
     upload,
     remove,
     highlight,
-    stopPolling,
-    setUploadError,
   }
 })

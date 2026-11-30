@@ -1,3 +1,5 @@
+from ..utils.citation_builder import citation_label
+
 SYSTEM_PROMPT = (
     "You are a document question-answering assistant. You answer ONLY using the "
     "excerpts provided from the user's uploaded files.\n"
@@ -9,20 +11,27 @@ SYSTEM_PROMPT = (
     "3. Answer the question directly and briefly. For numbers, copy them exactly "
     "as they appear; do not round or estimate.\n"
     "4. Keep the answer focused on the question. The frontend already renders "
-    "interactive source citations, so do not add a trailing 'Source:' line."
+    "interactive source citations, so do not add a trailing 'Source:' line.\n"
+    "5. Earlier turns may be shown to you. Use them only to understand what the "
+    "user is referring to; the answer must still come from the excerpts."
 )
 
-# Splits the assembled prompt into system instruction and user turn. Keeping it
-# explicit avoids guessing where the instruction text ends.
 PROMPT_SEPARATOR = "\n\n---\n\n"
 
+_HISTORY_TURN_CHARS = 600
 
-def build_prompt(question, contexts, citations=None):
-    """Return (prompt_text, summary) for the given question and excerpts."""
+
+def build_prompt(question, contexts, citations=None, *, history=None):
+    """Return (prompt_text, summary) for the given question and excerpts.
+
+    ``history`` is an optional list of ``{'role', 'content'}`` turns from the
+    same session, used only to resolve references such as "and the second row?".
+    """
     if citations is None:
         citations = []
 
-    user_parts = [f"Question: {question}"]
+    user_parts = _history_block(history)
+    user_parts.append(f"Question: {question}")
 
     if contexts:
         user_parts.append("")
@@ -44,13 +53,29 @@ def build_prompt(question, contexts, citations=None):
     prompt_text = f"{SYSTEM_PROMPT}{PROMPT_SEPARATOR}{user_prompt}"
     return prompt_text, _user_prompt_summary(contexts, citations)
 
+def _history_block(history):
+    """Render earlier turns as plain lines, or nothing when there is no context."""
+    if not history:
+        return []
+
+    lines = ["Previous conversation (context only, not a source):"]
+    for turn in history:
+        content = " ".join(str(turn.get("content") or "").split())
+        if not content:
+            continue
+        label = "User" if turn.get("role") == "user" else "Assistant"
+        if label == "Assistant" and len(content) > _HISTORY_TURN_CHARS:
+            content = content[:_HISTORY_TURN_CHARS].rstrip() + "…"
+        lines.append(f"{label}: {content}")
+
+    return lines if len(lines) > 1 else []
+
 
 def _user_prompt_summary(contexts, citations):
     return {
         "excerpt_count": len(contexts),
         "citation_count": len(citations),
     }
-
 
 def _source_label(metadata, citations):
     """Human-readable source label for one excerpt (file + page/sheet/rows)."""
@@ -65,19 +90,4 @@ def _source_label(metadata, citations):
     )
     if citation and citation.get("label"):
         return citation["label"]
-
-    parts = []
-    if metadata.get("source_file"):
-        parts.append(metadata["source_file"])
-    file_type = metadata.get("file_type")
-    if file_type:
-        parts.append(f"({file_type})")
-    if metadata.get("page_number") is not None:
-        parts.append(f"page {metadata['page_number']}")
-    if metadata.get("sheet_name"):
-        parts.append(f"sheet \"{metadata['sheet_name']}\"")
-    if metadata.get("row_start") is not None and metadata.get("row_end") is not None:
-        parts.append(f"rows {metadata['row_start']}-{metadata['row_end']}")
-    if metadata.get("chunk_index") is not None:
-        parts.append(f"chunk {metadata['chunk_index']}")
-    return ", ".join(parts) if parts else "unknown source"
+    return citation_label(metadata)

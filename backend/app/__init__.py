@@ -10,7 +10,6 @@ from .extensions import cors
 
 _logging_configured = False
 
-
 def _configure_logging():
     """Send application logs to backend/logs/app.log as well as the console."""
     global _logging_configured
@@ -27,7 +26,6 @@ def _configure_logging():
             os.path.join(log_dir, 'app.log'), encoding='utf-8', delay=True
         )
     except OSError:
-        # A read-only checkout must not stop the app from starting.
         handler = logging.StreamHandler()
 
     handler.setFormatter(logging.Formatter(
@@ -39,7 +37,6 @@ def _configure_logging():
     app_logger.setLevel(logging.INFO)
     if not app_logger.handlers:
         app_logger.addHandler(handler)
-
 
 def create_app(config_class=Config):
     _configure_logging()

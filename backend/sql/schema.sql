@@ -1,12 +1,4 @@
--- Creates the application database (when missing) and then its schema.
---
--- Run it from any database on the server; it creates and connects to the
--- application database itself:
---
---     psql -U postgres -d postgres -f sql/schema.sql
---
--- Use another name with `-v db_name=<name>`. CREATE DATABASE cannot run inside
--- a transaction, so do not wrap this file in BEGIN/COMMIT.
+
 \if :{?db_name}
 \else
   \set db_name document_rag_db
@@ -17,8 +9,6 @@ WHERE NOT EXISTS (SELECT 1 FROM pg_database WHERE datname = :'db_name')\gexec
 
 \connect :"db_name"
 
--- pgvector must exist before any vector(n) column is declared.
--- This is database-scoped, so it only needs to run once per database.
 CREATE EXTENSION IF NOT EXISTS vector;
 
 CREATE SCHEMA IF NOT EXISTS rag;
@@ -33,8 +23,6 @@ CREATE TABLE IF NOT EXISTS rag.documents (
     uploaded_at  TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
--- Added after the first release: failed ingestions record why they failed so
--- the UI can show the reason instead of a bare "Failed" badge.
 ALTER TABLE rag.documents ADD COLUMN IF NOT EXISTS error TEXT;
 
 CREATE TABLE IF NOT EXISTS rag.chat_sessions (

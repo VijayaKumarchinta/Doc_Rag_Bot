@@ -28,7 +28,6 @@
     </header>
 
     <div class="layout">
-      <!-- Left: chat sessions -->
       <aside class="panel sidebar" :class="{ open: drawer === 'side' }" aria-label="Chat sessions">
         <div class="panel-head">
           <h2>Chats</h2>
@@ -49,7 +48,6 @@
         />
       </aside>
 
-      <!-- Centre: conversation -->
       <main class="chat">
         <div class="chat-header">
           <h2 class="chat-title">{{ chatTitle }}</h2>
@@ -83,13 +81,11 @@
           <ChatMessage v-for="(message, index) in chat.messages" :key="index" :message="message" />
 
           <p v-if="chat.asking" class="status" role="status"><span class="spinner" aria-hidden="true"></span> Searching your documents…</p>
-          <p v-if="chat.error" class="error" role="alert">{{ chat.error }}</p>
         </div>
 
         <ChatComposer />
       </main>
 
-      <!-- Right: documents -->
       <aside class="panel rail" :class="{ open: drawer === 'rail' }" aria-label="Documents">
         <div class="panel-head">
           <h2>Documents <span class="count">{{ docs.documents.length }}</span></h2>
@@ -115,7 +111,7 @@
 </template>
 
 <script setup>
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import ChatComposer from '../components/ChatComposer.vue'
 import ChatMessage from '../components/ChatMessage.vue'
 import DocumentList from '../components/DocumentList.vue'
@@ -128,10 +124,11 @@ import { useDocumentsStore } from '../stores/documents'
 const docs = useDocumentsStore()
 const chat = useChatStore()
 const sessionIndex = useSessionIndex(chat)
+chat.setSessionIndex(sessionIndex)
 
 const scrollBox = ref(null)
 const uploadPanel = ref(null)
-const drawer = ref('') // '', 'side' or 'rail' (only used on narrow screens)
+const drawer = ref('')
 
 const quickQuestions = ['Summarize my documents', 'What are the key points in each file?']
 const hasReadyDocs = computed(() => docs.documents.some((d) => d.status === 'embedded'))
@@ -141,23 +138,18 @@ const chatTitle = computed(() => {
   return entry?.title || chat.title || 'New chat'
 })
 
-// Theme: remember the choice, otherwise follow the system setting.
 function initialTheme() {
   try {
     const saved = localStorage.getItem('rag_theme')
     if (saved === 'dark' || saved === 'light') return saved
-  } catch {
-    /* storage unavailable */
-  }
+  } catch {}
   return window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
 }
 const theme = ref(initialTheme())
 watch(theme, (value) => {
   try {
     localStorage.setItem('rag_theme', value)
-  } catch {
-    /* storage unavailable */
-  }
+  } catch {}
 })
 
 function openDrawer(name) {
@@ -172,12 +164,6 @@ function switchSession(id) {
 
 function newChat() {
   chat.clear()
-  chat.sessionId = null
-  try {
-    sessionStorage.removeItem('rag_session_id')
-  } catch {
-    /* storage unavailable */
-  }
   drawer.value = ''
 }
 
@@ -195,19 +181,27 @@ function onKeydown(event) {
   if (event.key === 'Escape') drawer.value = ''
 }
 
+function scrollToBottom() {
+  if (!scrollBox.value) return
+  scrollBox.value.scrollTop = scrollBox.value.scrollHeight
+}
+
 watch(
   () => [chat.messages.length, chat.asking],
-  async () => {
-    await nextTick()
-    if (scrollBox.value) scrollBox.value.scrollTop = scrollBox.value.scrollHeight
+  () => {
+    scrollToBottom()
   },
   { flush: 'post' },
 )
 
-onMounted(() => {
+onMounted(async () => {
   window.addEventListener('keydown', onKeydown)
   docs.refresh()
-  chat.restore()
+  try {
+    await chat.restore()
+  } catch (e) {
+    console.error('[HomeView] restore failed', e)
+  }
 })
 onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
 </script>
@@ -264,7 +258,6 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
 .show-narrow, .show-mid, .close-side, .close-rail { display: none; }
 .scrim { position: fixed; inset: 0; background: rgb(0 0 0 / 0.4); z-index: 20; }
 
-/* Tablet: documents become a right-hand drawer. */
 @media (max-width: 1100px) {
   .layout { grid-template-columns: 260px minmax(0, 1fr); }
   .rail { position: fixed; top: 0; right: 0; bottom: 0; width: min(320px, 90vw); z-index: 30; transform: translateX(100%); transition: transform 0.2s ease; border-left: 1px solid var(--border); }
@@ -272,7 +265,6 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
   .show-mid, .close-rail { display: inline-flex; }
 }
 
-/* Mobile: chats become a left-hand drawer as well. */
 @media (max-width: 760px) {
   .layout { grid-template-columns: minmax(0, 1fr); }
   .sidebar { position: fixed; top: 0; left: 0; bottom: 0; width: min(300px, 90vw); z-index: 30; transform: translateX(-100%); transition: transform 0.2s ease; border-right: 1px solid var(--border); }

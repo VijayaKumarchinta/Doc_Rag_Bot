@@ -1,4 +1,3 @@
-// Shared file rules for the composer and the documents panel.
 export const ACCEPT = '.pdf,.xlsx,.xls,.csv'
 export const MAX_BYTES = 25 * 1024 * 1024
 const EXTENSIONS = ['.pdf', '.xlsx', '.xls', '.csv']
@@ -8,7 +7,6 @@ export function formatSize(bytes) {
   return (bytes / (1024 * 1024)).toFixed(1) + ' MB'
 }
 
-// Splits a list of files into accepted files and human-readable errors.
 export function validateFiles(files) {
   const valid = []
   const errors = []
