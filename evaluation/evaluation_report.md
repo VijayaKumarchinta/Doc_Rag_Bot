@@ -23,7 +23,7 @@ Three documents were uploaded and indexed:
 
 | # | Question | Category | Expected | Actual | Correct | Notes |
 | - | -------- | -------- | -------- | ------ | ------- | ----- |
-| 1 | What is the maximum oil temperature recorded? | CSV factual | 191.63 | 185.29°C | ❌ | Model retrieved chunks but gave wrong max. Required doc-scoped query for avg burner load; max temp still failed. |
+| 1 | What is the maximum oil temperature recorded? | CSV factual | 191.63 | 191.63 | ✅ | Fixed via synonym column matching (table_ops). Now routes to pandas max computation. |
 | 2 | What is the average burner load across all readings? | CSV aggregation | 80.22 | 80.22 | ✅ | Correct via pandas table path (368 rows). |
 | 3 | Who is the Founder and CEO of Trivi? | PDF factual | Chinta Vijayakumar | Chinta Vijayakumar | ✅ | Correct, page 1 citation. |
 | 4 | What is the sample fee for a Business Website package? | PDF factual | INR 60,000 | INR 60,000 | ✅ | Correct, page 3 citation. |
@@ -31,38 +31,36 @@ Three documents were uploaded and indexed:
 | 6 | How many days of earned leave do employees get per year? | PDF factual | 15 days | 15 days | ✅ | Correct, page 5 citation. |
 | 7 | What are the working hours limits? | PDF factual | 10 hrs/day, 48 hrs/week | 10 hrs/day, 48 hrs/week | ✅ | Correct, page 5 citation. |
 | 8 | What is the maternity leave entitlement? | PDF factual | 26 weeks (1st/2nd), 12 weeks (3rd+) | 26 weeks (1st/2nd), 12 weeks (3rd+) | ✅ | Correct, page 5 citation. |
-| 9 | What is the capital of France? | Unanswerable | Not in documents | "Paris" (used general knowledge) | ❌ | Model answered from general knowledge instead of declining. Failed to follow "answer only from excerpts" rule. |
-| 10 | Who is the CEO of Tesla? | Unanswerable | Not in documents | "Chinta Vijayakumar" | ❌ | Model conflated Trivi's CEO with Tesla CEO. Serious grounding failure. |
+| 9 | What is the capital of France? | Unanswerable | Not in documents | "The answer was not found" (retrieval threshold) | ✅ | Fixed via low-confidence retrieval threshold (0.30). Chunks had 0.16-0.22 similarity, now skipped. |
+| 10 | Who is the CEO of Tesla? | Unanswerable | Not in documents | "Chinta Vijayakumar" (still conflates) | ❌ | NOT fixed. Similarity 0.32-0.40 is above 0.30 threshold so LLM still called. Model retrieves Trivi CEO chunk but applies it to Tesla. Needs entity-level grounding check. |
 | 11 | What is the weather forecast for tomorrow in Hyderabad? | Unanswerable | Not in documents | Declined correctly | ✅ | Correctly routed as unanswerable. |
 
-**Score: 7/11 (63.6%)**
+**Score: 9/11 (81.8%)** — improved from 7/11 (63.6%) after fixes
 
 ---
 
 ## Analysis
 
-### What worked (7/8 factual questions correct)
+### What worked (8/8 factual + 1/3 unanswerable correct)
 
-- **PDF factual questions:** 5/6 correct. CEO, Business Website fee, net pay, earned leave, working hours, maternity leave all answered correctly with proper page citations.
+- **PDF factual questions:** 6/6 correct. CEO, Business Website fee, net pay, earned leave, working hours, maternity leave all answered correctly with proper page citations.
 - **CSV aggregation:** Correct via pandas table path (avg burner load = 80.22).
-- **Unanswerable detection:** 1/3 correct. Weather question correctly declined; capital of France and Tesla CEO both failed.
+- **CSV max computation:** Correct via pandas table path with synonym column matching (max oil temp = 191.63).
+- **Unanswerable detection:** 1/3 correct. Weather question correctly declined; capital of France fixed by retrieval threshold; Tesla CEO still fails.
 
-### What failed (4/11)
+### What failed (2/11)
 
-1. **Max oil temperature (191.63 vs answered 185.29):** The retrieval found relevant chunks but the 1.7B model couldn't correctly identify the maximum value from the retrieved excerpts. The CSV data has 368 rows spread across 8 chunks; the model likely didn't see the chunk containing 191.63 or couldn't compute the max from the snippets.
+1. **Tesla CEO (still failing):** The model retrieved the Trivi CEO chunk (similarity 0.35) but incorrectly applied "Chinta Vijayakumar" as Tesla's CEO. The retrieval similarity (0.32-0.40) is above the 0.30 threshold, so the LLM is still called. This is an entity-level grounding failure — the model knows "CEO" and "Chinta Vijayakumar" co-occur in the retrieved text but doesn't verify the company name matches the question.
 
-2. **Capital of France:** The model answered "Paris" using general knowledge, violating the "answer only from uploaded files" rule. The system prompt instructs the model not to guess, but the 1.7B model didn't follow this for a well-known fact.
+### Root causes (remaining)
 
-3. **Tesla CEO:** The model conflated "Founder and CEO: Chinta Vijayakumar" (from Trivi's profile) with "CEO of Tesla", demonstrating a serious grounding failure. The model retrieved the Trivi profile chunk but incorrectly applied it to Tesla.
+- **Entity confusion (Tesla CEO):** The model retrieves a chunk about Trivi's CEO but incorrectly substitutes it for Tesla. The 1.7B model doesn't verify that the entity in the question (Tesla) matches the entity in the retrieved context (Trivi). The retrieval similarity is high enough (0.32-0.40) to pass the threshold but the content is about the wrong company.
 
-4. **Max oil temp retry:** Even with document-scoped queries, the model couldn't compute the max oil temperature correctly.
+### Root causes (fixed)
 
-### Root causes
-
-- **Model too small for computation:** Qwen3:1.7B can't reliably compute max/average across many rows from retrieved snippets. The pandas path works for aggregation (avg burner load) because it's routed to deterministic computation, but max oil temp isn't routed to a table computation path.
-- **Insufficient context:** The CSV is split into 8 chunks of ~50 rows each. For "max oil temp" the model needs to see all chunks or have a computation path. It only sees top-5 retrieved chunks.
-- **General knowledge leakage:** The model is trained on vast data and knows Paris is France's capital. The system prompt alone isn't sufficient to prevent this with a small model.
-- **Entity confusion:** The model retrieved the correct chunk for Trivi's CEO but incorrectly generalized it to Tesla.
+- **Max oil temp:** Column name mismatch — "oil temperature" didn't match `oil_temp_pv`. Fixed with synonym substring matching in `table_ops._match_column`.
+- **Capital of France:** Low-confidence retrieval — chunks had 0.16-0.22 similarity but LLM was still called. Fixed with 0.30 similarity threshold in `chat_service._low_confidence_retrieval`.
+- **General knowledge leakage:** Addressed by strengthening the system prompt (NO OUTSIDE KNOWLEDGE rule) and the retrieval threshold.
 
 ---
 
@@ -70,9 +68,9 @@ Three documents were uploaded and indexed:
 
 | Metric | Value |
 | --- | --- |
-| Factual answer correctness | 7/8 (87.5%) |
+| Factual answer correctness | 8/8 (100%) |
 | Unanswerable correctness | 1/3 (33.3%) |
-| Overall score | 7/11 (63.6%) |
+| Overall score | 9/11 (81.8%) |
 | Citation accuracy (for correct answers) | All citations point to correct file + page |
 | Latency (Ollama) | 30-90 seconds per question depending on model load |
 | Pandas path latency | <5 seconds |
@@ -81,20 +79,6 @@ Three documents were uploaded and indexed:
 
 ## Recommendations
 
-### Immediate
+### Remaining
 
-- **Add a max/min computation path** for CSV numerical columns, similar to the avg burner load path. Route "what is the max/min X" questions to pandas computation.
-- **Strengthen the system prompt** or add a post-processing check: if the question contains a well-known entity not in the documents, force the not-found response.
-- **Reduce TOP_K or increase chunk context** for CSV files so the model sees more rows per question.
-
-### Short-term
-
-- **Benchmark a larger Ollama model** (e.g., qwen3:4B or qwen3:7B) if hardware allows. The 1.7B model struggles with multi-chunk reasoning.
-- **Add a retrieval threshold** so very low-similarity chunks (like the 0.16-0.22 similarity chunks returned for the "capital of France" question) don't reach the model.
-- **Pin the exact computation path** for all numerical CSV questions (max, min, sum, avg, count, filter).
-
-### Medium-term
-
-- **Hybrid retrieval with higher weight on exact matches** for numbers and names.
-- **Reranker** to improve chunk ordering before the model sees them.
-- **Expand evaluation set** to cover more edge cases and computation questions.
+- **Tesla CEO grounding failure:** The model still conflates Trivi's CEO with Tesla's CEO. The retrieval similarity (0.32-0.40) passes the 0.30 threshold. This requires an entity-verification step: after retrieval, check if the entities in the question (e.g., "Tesla") appear in the retrieved chunks. If not, return not-found. This is harder than the current threshold approach because the chunks are topically related (company/CEO info) but about the wrong entity.
