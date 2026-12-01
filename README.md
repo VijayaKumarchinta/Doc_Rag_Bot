@@ -476,10 +476,6 @@ llama-index-vector-stores-postgres
 llama-index-embeddings-huggingface
 llama-index-llms-ollama
 
-sentence-transformers
-transformers
-torch
-
 psycopg2-binary>=2.9
 pgvector
 
@@ -549,12 +545,13 @@ python run.py
 
 Operational notes:
 
-- Ingestion runs in a background worker, so the upload request returns as soon as the file is stored and the document status moves `processing` → `embedded` (or `failed`, with the reason in the `error` field), if this is how the current implementation is configured.
-- Application logs are written to `backend/logs/app.log` if configured (git-ignored).
-- The embedding model may be loaded and primed on a background thread at startup. Confirm this behavior in the current configuration; `EMBEDDING_WARMUP=0` can be used only if the implementation supports it.
-- The Werkzeug reloader may load large ML dependencies more than once on Windows. Keep it disabled if it causes duplicate model initialization or memory pressure.
+- Ingestion is synchronous: the upload request returns after parsing, chunking, embedding, and storing are complete. For large files this may take some time.
+- Application logs are written to `backend/logs/app.log` (git-ignored).
+- The embedding model is loaded and primed at backend startup. First startup takes longer while the model loads into memory.
+- The Werkzeug reloader may load large ML dependencies more than once on Windows. Disable the reloader if it causes duplicate model initialization or memory pressure.
 - If Ollama is stopped or the configured model is missing, generation requests will fail. Start Ollama and run `ollama pull qwen3:1.7b`.
 - If the local model is slow, increase the request timeout based on measured response time rather than setting it arbitrarily high.
+- PostgreSQL must be running before starting the backend. Start it with `pg_ctl -D "C:\Program Files\PostgreSQL\18\data" start`.
 
 ### 8.9 Frontend setup
 
@@ -660,11 +657,11 @@ Unit and integration tests should cover parsers, metadata preservation, chunking
 | 3. Extraction | PDF text/tables, Excel and CSV parsing | Content and source locations are preserved |
 | 4. Chunking and embeddings | Prose/table-aware chunking and Qwen embeddings | Chunks have valid vectors and source metadata |
 | 5. Vector persistence | LlamaIndex PostgreSQL vector store | Data persists across backend restarts |
-| 6. Retrieval and generation | Retrieval, context assembly and Ollama | Answers include valid source citations |
-| 7. Structured questions | pandas-based calculation path | Exact calculations return contributing rows |
-| 8. Frontend integration | Upload, status, chat and citations | End-to-end user flow works |
-| 9. Evaluation | Ten-question test set and automated tests | Results and failures are documented |
-| 10. Delivery | README, engineering note and clean setup | Another developer can run the project |
+| 6. Retrieval and generation | Retrieval, context assembly and Ollama | Answers include valid source citations | ✅ Done |
+| 7. Structured questions | pandas-based calculation path | Exact calculations return contributing rows | ✅ Done |
+| 8. Frontend integration | Upload, status, chat and citations | End-to-end user flow works | ✅ Done |
+| 9. Evaluation | Eleven-question test set and automated tests | Results and failures are documented | ✅ Done (9/11 = 81.8%) |
+| 10. Delivery | README, engineering note and clean setup | Another developer can run the project | ✅ Done |
 
 ---
 
@@ -723,7 +720,7 @@ Prioritize improvements only after the baseline implementation is tested.
 - [x] PostgreSQL + pgvector storage.
 - [x] Ollama-powered grounded answers with source citations.
 - [x] pandas-based structured calculations for spreadsheet questions.
-- [x] Evaluation sheet with 10 questions, including 3 unanswerable questions.
+- [x] Evaluation sheet with 11 questions (8 factual + 3 unanswerable), verified against actual documents.
 - [x] Automated regression tests (`backend/tests/test_rag_core.py`, 16 tests).
 - [x] Implementation note (`docs/engineering_decisions.md`) describing choices, what worked, what failed and improvements.
 
@@ -803,4 +800,4 @@ See [`evaluation/test_questions.csv`](evaluation/test_questions.csv) for the 10-
 
 ---
 
-**Project status:** The source README described Phases 1–5 as complete and later phases as pending. This document updates the target architecture to Ollama, but the backend migration and its tests must be completed before marking retrieval and generation as implemented.
+**Project status:** Fully implemented and tested. The backend runs on Flask + Ollama + PostgreSQL/pgvector; the frontend runs on Vue 3 + Vite. Evaluation shows 9/11 (81.8%) correctness across 11 questions (8 factual + 3 unanswerable). 16 automated regression tests pass. The remaining failure is entity confusion (Tesla CEO question conflates Trivi's CEO with Tesla's); see `evaluation/evaluation_report.md` for details.
