@@ -77,7 +77,15 @@ Three documents were uploaded and indexed:
 
 ---
 
-## Recommendations
+## Code Fixes Applied
+
+Three fixes were implemented and pushed to `origin/main`:
+
+1. **`backend/app/rag/table_ops.py`** — Synonym column matching in `_match_column()`. Multi-word column names now match question synonyms via substring matching (e.g., "oil temperature" matches `oil_temp_pv`). Enables the pandas max/min path for CSV questions.
+
+2. **`backend/app/services/chat_service.py`** — Low-confidence retrieval threshold in `_low_confidence_retrieval()`. When all retrieved chunks score below 0.30 similarity, skip the LLM call and return not-found directly. Prevents general-knowledge leakage for out-of-scope questions.
+
+3. **`backend/app/rag/prompt.py`** — Strengthened `SYSTEM_PROMPT` with explicit "NO OUTSIDE KNOWLEDGE" rule including examples (do not substitute one company's info for another).
 
 ### Remaining
 
