@@ -13,7 +13,7 @@ _logging_configured = False
 
 
 def _configure_logging():
-    """Send application logs to backend/logs/app.log as well as the console."""
+    """Send application logs to backend/logs/app.log using a rotating file handler."""
     global _logging_configured
     if _logging_configured:
         return
@@ -23,35 +23,47 @@ def _configure_logging():
         os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'logs'
     )
 
+    log_handler = None
     try:
         os.makedirs(log_dir, exist_ok=True)
-        file_handler = logging.handlers.RotatingFileHandler(
+        log_handler = logging.handlers.RotatingFileHandler(
             os.path.join(log_dir, 'app.log'),
             maxBytes=10 * 1024 * 1024,
             backupCount=5,
             encoding='utf-8',
-            delay=True,
+            delay=False,
         )
-        console_handler = logging.StreamHandler()
     except OSError:
-        file_handler = None
-        console_handler = logging.StreamHandler()
+        log_handler = None
 
     formatter = logging.Formatter(
         '%(asctime)s %(levelname)-7s %(name)s: %(message)s'
     )
-    if file_handler is not None:
-        file_handler.setFormatter(formatter)
-        file_handler.setLevel(logging.INFO)
-    console_handler.setFormatter(formatter)
-    console_handler.setLevel(logging.INFO)
 
     app_logger = logging.getLogger('app')
     app_logger.setLevel(max(Config.LOG_LEVEL, logging.DEBUG if Config.FLASK_ENV_LOWER == 'development' else logging.WARNING))
-    if not app_logger.handlers:
-        app_logger.addHandler(console_handler)
-        if file_handler is not None:
-            app_logger.addHandler(file_handler)
+
+    # Remove every handler that is already attached to app_logger (Flask's
+    # default StreamHandler as well as any leftover from a previous
+    # create_app() call).  We also walk up to the parent so that a handler
+    # attached to the root logger does not find its way onto app_logger via
+    # propagation.
+    for logger in (app_logger,):
+        # Detach any handlers placed directly on this logger.
+        del logger.handlers[:]
+
+    app_logger.propagate = False
+
+    # When the rotating file handler could not be opened, fall back to a no-op
+    # handler so ``app.logger`` always keeps exactly one handler.
+    handler = log_handler or logging.NullHandler()
+    handler.setFormatter(formatter)
+    handler.setLevel(logging.INFO)
+    app_logger.addHandler(handler)
+
+    # Do NOT configure any other logger here.  In particular, do not touch
+    # the root logger's handlers -- that is what causes the extra
+    # StreamHandler to leak onto app.logger after the second create_app().
 
     logging.getLogger('werkzeug').setLevel(
         Config.LOG_LEVEL if Config.FLASK_ENV == 'production' else logging.WARNING

@@ -16,11 +16,8 @@ WARM_EMBEDDING = os.getenv('EMBEDDING_WARMUP', '1').lower() not in ('0', 'false'
 WARM_ANSWER = os.getenv('ANSWER_WARMUP', '1').lower() not in ('0', 'false', 'no')
 START_OLLAMA = os.getenv('START_OLLAMA', '1').lower() not in ('0', 'false', 'no')
 
-import logging.handlers
-
 
 app = create_app()
-logging.getLogger('app').handlers[0].flush()
 
 
 def _port_in_use(host, port):

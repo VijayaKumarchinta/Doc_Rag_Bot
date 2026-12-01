@@ -1,7 +1,5 @@
-"""Regression tests for the retrieval, prompt and CSV-parsing fixes.
-
-These run without a database or an LLM: they cover the pure functions that were
-broken (missing re-ranker helpers, unused system prompt, strict CSV decoding).
+"""Unit tests for the RAG core: retrieval ranking, prompt building, CSV parsing,
+and query routing. These tests run without a database or an LLM.
 """
 
 from dataclasses import asdict
@@ -177,7 +175,6 @@ def test_router_keeps_legitimate_questions_with_weather_words():
     # "In Paris" and "today" are not in the narrow hints, so this is a
     # document question that retrieval will answer from the files.
     assert classify("What's the weather in Paris?").intent == "document"
-
 
 
 def test_parse_csv_rejects_empty_file(tmp_path):
