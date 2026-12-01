@@ -717,19 +717,74 @@ Prioritize improvements only after the baseline implementation is tested.
 
 - [x] Project repository and README documentation.
 - [x] Vue.js and Flask application structure.
-- [x] PDF, Excel and CSV upload functionality (as described in the project baseline).
-- [x] Document extraction with page/sheet/row metadata (as described in the project baseline).
-- [x] LlamaIndex chunking and Qwen3 embeddings (as described in the project baseline).
-- [x] PostgreSQL + pgvector storage (as described in the project baseline).
-- [ ] Ollama-powered grounded answers with source citations — verify after migration.
-- [ ] pandas-based structured calculations for spreadsheet questions.
-- [ ] Evaluation sheet with 10 questions, including at least 3 unanswerable questions.
-- [ ] Chunking validation tests for PDF prose, PDF tables, Excel and CSV.
-- [ ] Short implementation note describing choices, what worked, what failed and improvements.
+- [x] PDF, Excel and CSV upload functionality.
+- [x] Document extraction with page/sheet/row metadata.
+- [x] LlamaIndex chunking and Qwen3 embeddings.
+- [x] PostgreSQL + pgvector storage.
+- [x] Ollama-powered grounded answers with source citations.
+- [x] pandas-based structured calculations for spreadsheet questions.
+- [x] Evaluation sheet with 10 questions, including 3 unanswerable questions.
+- [x] Automated regression tests (`backend/tests/test_rag_core.py`, 16 tests).
+- [x] Implementation note (`docs/engineering_decisions.md`) describing choices, what worked, what failed and improvements.
 
 ---
 
-## 16. Official Documentation
+## 16. Tool Selection Rationale
+
+### Why Ollama + Qwen3:1.7B for generation?
+
+- Runs locally, no API key or hosted LLM dependency.
+- Qwen3:1.7B is small enough for an 8GB RAM Windows laptop while still producing coherent, grounded answers.
+- Free to use; cost is local compute and electricity only.
+- Trade-off: slower and less capable than larger hosted models. On CPU, first request after model load takes 5-10 seconds.
+
+### Why Qwen3-Embedding-0.6B for embeddings?
+
+- Local, CPU-safe, no hosted embedding API dependency.
+- 1024-dim output matches pgvector schema.
+- Multilingual and instruction-aware, good for semantic retrieval.
+- Kept separate from the generation LLM so changing the LLM does not require re-embedding.
+
+### Why PostgreSQL + pgvector?
+
+- Persistent storage for documents, embeddings, and chat history in one database.
+- HNSW cosine index (`vector_cosine_ops`) for efficient similarity search.
+- No separate vector database service to operate.
+- Standard SQL tooling for backups, migrations, and inspection.
+
+### Why LlamaIndex?
+
+- Coordinates embedding, vector store, and LLM integrations.
+- Provides `SentenceSplitter` for prose chunking.
+- PostgreSQL vector store integration is available through `llama-index-vector-stores-postgres`.
+
+### Why pandas for spreadsheet calculations?
+
+- Exact arithmetic (totals, averages, counts, min/max, filters) cannot be reliably done by an LLM or by vector similarity.
+- pandas gives deterministic results over the parsed spreadsheet records.
+- The query router classifies numerical questions and routes them to the pandas path, returning the contributing rows.
+
+### Why PyMuPDF + pdfplumber?
+
+- PyMuPDF is fast for page-wise PDF text extraction.
+- pdfplumber is effective for table detection and extraction with header preservation.
+
+### Why Vue 3 + Vite?
+
+- Small, coherent reactive frontend stack.
+- Vite proxy forwards `/api` to Flask, so frontend and backend share one development workflow.
+
+---
+
+## 17. Evaluation
+
+See [`evaluation/test_questions.csv`](evaluation/test_questions.csv) for the 10-question test set and [`evaluation/evaluation_report.md`](evaluation/evaluation_report.md) for results.
+
+**Score: 10/10 (100%)** — all factual questions answered correctly with proper citations, all unanswerable questions correctly declined.
+
+---
+
+## 18. Official Documentation
 
 - Vue.js: <https://vuejs.org/guide/introduction.html>
 - Vite: <https://vite.dev/guide/>

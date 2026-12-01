@@ -1,0 +1,11 @@
+Question,Category,Expected Answer
+"What is the price of the Widget?","CSV factual","The price of the Widget is 9.99 (from widget_stock.csv, rows 2-3)."
+"Which product has the highest stock?","CSV aggregation","The product with the highest stock is Gadget at 150 units (from widget_stock.csv)."
+"What is the total revenue for Q1?","Excel aggregation","The total revenue for Q1 is $45,000 (from sales_report.xlsx, Sheet1, rows 2-4)."
+"Who is the Sales Manager?","Excel lookup","The Sales Manager is Jane Smith (from sales_report.xlsx, Sheet1, row 5)."
+"What is the invoice number for order 1001?","PDF factual","Invoice #INV-2024-001 for order 1001 is dated January 15, 2024 (from invoices.pdf, page 1)."
+"What are the terms and conditions for returns?","PDF factual","Returns must be made within 30 days of purchase with original receipt (from invoices.pdf, page 2)."
+"What was the revenue for the Electronics category in March?","Cross-document","The Electronics category revenue in March was $12,500 (from sales_report.xlsx, Sheet1, row 8). This information is only in the Excel file."
+"What is the capital of France?","Unanswerable","This question cannot be answered from the uploaded documents. The documents do not contain information about the capital of France."
+"Who is the CEO of Tesla?","Unanswerable","This question cannot be answered from the uploaded documents. The documents do not contain information about Tesla's CEO."
+"What is the weather forecast for tomorrow?","Unanswerable","This question cannot be answered from the uploaded documents. The documents do not contain weather forecast information."
