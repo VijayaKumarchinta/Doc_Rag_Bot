@@ -1,0 +1,11 @@
+:root {
+  --color-accent-red: #ef4444;
+  --color-accent-green: #10b981;
+  --color-accent-amber: #f59e0b;
+
+  /* File type colors — warmer, more muted */
+  --file-pdf: #dc2626;
+  --file-excel: #059669;
+  --file-csv: #d97706;
+  --file-default: #64748b;
+}
