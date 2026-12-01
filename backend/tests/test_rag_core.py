@@ -9,7 +9,7 @@ from app.rag.chunker import chunk_segments
 from app.rag.prompt import PROMPT_SEPARATOR, SYSTEM_PROMPT, build_prompt
 from app.rag.query_router import classify
 from app.rag.retriever import _rank
-from app.services.chat_service import _retrieval_query
+from app.services.chat_service import _low_confidence_retrieval, _retrieval_query
 
 
 def _candidate(content, similarity, metadata=None, chunk_index=0):
@@ -175,6 +175,25 @@ def test_router_keeps_legitimate_questions_with_weather_words():
     # "In Paris" and "today" are not in the narrow hints, so this is a
     # document question that retrieval will answer from the files.
     assert classify("What's the weather in Paris?").intent == "document"
+
+
+def test_low_confidence_retrieval_threshold():
+    # All snippets below threshold -> low confidence (skip LLM).
+    snippets = [
+        {'content': 'unrelated text', 'similarity': 0.20, 'metadata': {}},
+        {'content': 'another unrelated chunk', 'similarity': 0.25, 'metadata': {}},
+    ]
+    assert _low_confidence_retrieval(snippets) is True
+
+    # One snippet above threshold (0.45) -> not low confidence.
+    snippets = [
+        {'content': 'relevant chunk', 'similarity': 0.50, 'metadata': {}},
+        {'content': 'unrelated', 'similarity': 0.10, 'metadata': {}},
+    ]
+    assert _low_confidence_retrieval(snippets) is False
+
+    # Empty snippets -> not low confidence (no retrieval at all).
+    assert _low_confidence_retrieval([]) is False
 
 
 def test_parse_csv_rejects_empty_file(tmp_path):

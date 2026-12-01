@@ -37,6 +37,8 @@ def _find_ollama_cli() -> str | None:
     candidate = shutil.which('ollama')
     if candidate:
         return candidate
+    # Windows: Ollama ships in the user's LocalApps folder, which may not be on
+    # PATH in every shell. Check the known install location as a fallback.
     localapp = os.path.expanduser('~/AppData/Local/Programs/Ollama/ollama.exe')
     if os.path.isfile(localapp):
         return localapp

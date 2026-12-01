@@ -69,6 +69,7 @@ def _match_column(columns, q):
         if ' ' in name:
             if name in q_normalized:
                 return col
+            # Multi-word column: check phrase match first
             name_words = name.split()
             for i in range(len(name_words)):
                 for j in range(i + 1, len(name_words) + 1):

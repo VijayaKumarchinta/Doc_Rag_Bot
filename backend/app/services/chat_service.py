@@ -255,7 +255,7 @@ def _low_confidence_retrieval(snippets):
     """
     if not snippets:
         return False
-    threshold = 0.30
+    threshold = 0.45
     return all(s.get('similarity', 0) < threshold for s in snippets)
 
 def _retrieval_query(question, history):
