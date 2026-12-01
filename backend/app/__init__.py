@@ -25,25 +25,33 @@ def _configure_logging():
 
     try:
         os.makedirs(log_dir, exist_ok=True)
-        handler = logging.handlers.RotatingFileHandler(
+        file_handler = logging.handlers.RotatingFileHandler(
             os.path.join(log_dir, 'app.log'),
             maxBytes=10 * 1024 * 1024,
             backupCount=5,
             encoding='utf-8',
             delay=True,
         )
+        console_handler = logging.StreamHandler()
     except OSError:
-        handler = logging.StreamHandler()
+        file_handler = None
+        console_handler = logging.StreamHandler()
 
-    handler.setFormatter(logging.Formatter(
+    formatter = logging.Formatter(
         '%(asctime)s %(levelname)-7s %(name)s: %(message)s'
-    ))
-    handler.setLevel(logging.INFO)
+    )
+    if file_handler is not None:
+        file_handler.setFormatter(formatter)
+        file_handler.setLevel(logging.INFO)
+    console_handler.setFormatter(formatter)
+    console_handler.setLevel(logging.INFO)
 
     app_logger = logging.getLogger('app')
-    app_logger.setLevel(max(Config.LOG_LEVEL, logging.WARNING))
+    app_logger.setLevel(max(Config.LOG_LEVEL, logging.DEBUG if Config.FLASK_ENV_LOWER == 'development' else logging.WARNING))
     if not app_logger.handlers:
-        app_logger.addHandler(handler)
+        app_logger.addHandler(console_handler)
+        if file_handler is not None:
+            app_logger.addHandler(file_handler)
 
     logging.getLogger('werkzeug').setLevel(
         Config.LOG_LEVEL if Config.FLASK_ENV == 'production' else logging.WARNING

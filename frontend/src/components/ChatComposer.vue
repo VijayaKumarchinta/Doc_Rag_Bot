@@ -158,11 +158,13 @@ async function submit() {
   }
   if (!text) return
 
-  const ready = docs.documents.some((d) => d.status === 'embedded')
-  if (!ready) {
-    notice.value = docs.documents.length
-      ? 'Your documents are still being indexed. Send your question again when they show Ready.'
-      : 'Add a document first, then ask your question.'
+  const hasReadyDoc = docs.documents.some((d) => d.status === 'embedded')
+  // Blocking the request here is only correct when the question needs documents
+  // but none are ready yet. Conversational / small-talk and unanswerable questions
+  // are handled by the backend without retrieval, so they should pass through even
+  // when there are no embedded documents.
+  if (!hasReadyDoc) {
+    notice.value = 'Add a document first, then ask your question.'
     return
   }
 

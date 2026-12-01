@@ -18,13 +18,16 @@ START_OLLAMA = os.getenv('START_OLLAMA', '1').lower() not in ('0', 'false', 'no'
 
 import logging.handlers
 
+
 app = create_app()
-logging.getLogger('app').handlers[0].flush
+logging.getLogger('app').handlers[0].flush()
+
 
 def _port_in_use(host, port):
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
         probe.settimeout(0.5)
         return probe.connect_ex((host, port)) == 0
+
 
 if __name__ == '__main__':
     is_reloader_child = os.environ.get('WERKZEUG_RUN_MAIN') == 'true'
