@@ -7,9 +7,9 @@ import {
   errorMessage,
 } from '../api/client'
 
-const POLL_INTERVAL_MS = 2000
-const MAX_POLLS = 150
-const MAX_REFRESH_FAILURES = 3
+const POLL_INTERVAL_MS = 1500
+const MAX_POLLS = 240
+const MAX_REFRESH_FAILURES = 5
 
 const isIndexing = (doc) => doc.status === 'pending' || doc.status === 'processing'
 
@@ -18,18 +18,26 @@ export const useDocumentsStore = defineStore('documents', () => {
   const uploading = ref(false)
   const polling = ref(false)
   const error = ref('')
-  const highlightedId = ref(null)
-  const confirmingId = ref(null)
+  const readyDocIds = ref([])
 
   const indexing = computed(() => documents.value.some(isIndexing))
+  const readyCount = computed(() => readyDocIds.value.length)
 
   let pollToken = 0
   const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
+  function _syncReadyDocIds() {
+    readyDocIds.value = documents.value
+      .filter((d) => d.status === 'embedded')
+      .map((d) => d.id)
+  }
+
   async function refresh({ keepError = false } = {}) {
     try {
       documents.value = await listDocuments()
+      _syncReadyDocIds()
       if (!keepError) error.value = ''
+      if (documents.value.some(isIndexing)) pollUntilSettled()
       return true
     } catch (e) {
       if (documents.value.length === 0) {
@@ -84,22 +92,15 @@ export const useDocumentsStore = defineStore('documents', () => {
     if (documents.value.some(isIndexing)) pollUntilSettled()
   }
 
-  async function remove(id, { confirm = false } = {}) {
-    confirmingId.value = id
-    if (!confirm) return
+  async function remove(id) {
     error.value = ''
     try {
       await deleteDocument(id)
     } catch (e) {
       error.value = errorMessage(e)
-    } finally {
-      await refresh()
-      confirmingId.value = null
+      return
     }
-  }
-
-  function highlight(docId) {
-    highlightedId.value = highlightedId.value === docId ? null : docId
+    await refresh()
   }
 
   return {
@@ -107,11 +108,10 @@ export const useDocumentsStore = defineStore('documents', () => {
     uploading,
     indexing,
     error,
-    highlightedId,
-    confirmingId,
+    readyDocIds,
+    readyCount,
     refresh,
     upload,
     remove,
-    highlight,
   }
 })

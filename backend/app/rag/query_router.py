@@ -1,26 +1,37 @@
 import re
 from dataclasses import dataclass
 
-_GENERIC_PREFIXES = (
-    'hello',
-    'hi',
-    'hey',
-    'thanks',
-    'thank',
-    'bye',
-    'goodbye',
-    'who are you',
-    'what are you',
-    'what is your',
-    'tell me about yourself',
-    'introduce yourself',
-    'your name',
-    'help',
+# A message is "generic" only when the WHOLE message is small talk. Matching on
+# the first words (the old behaviour) sent real questions such as
+# "help me find the total revenue" or "Hello, what is the refund policy?" to the
+# conversational path instead of the documents.
+_GENERIC_PATTERNS = tuple(
+    re.compile(pattern)
+    for pattern in (
+        r'(?:hi|hello|hey|hiya|good (?:morning|afternoon|evening))(?: there| bot| assistant)?',
+        r'(?:thanks|thank you|thx)(?: a lot| so much| very much| again)?',
+        r'(?:bye|goodbye|see you)',
+        r'who are you',
+        r'what are you(?: able to do| doing)?',
+        r'what is your (?:name|purpose|role)',
+        r'what s your name',
+        r'your name',
+        r'tell me about yourself',
+        r'introduce yourself',
+        r'help(?: me)?',
+        r'what can you do',
+        r'how can you help(?: me)?',
+    )
 )
 
+# Narrow, phrase-level hints only. Words like "weather" or "president" also
+# appear in legitimate documents (sensor logs, reports), so anything broader is
+# left to retrieval: no matching excerpts means the quick not-found reply.
 _UNANSWERABLE_HINTS = (
-    'weather',
-    'president',
+    'weather today',
+    'weather forecast',
+    'today s weather',
+    'weather right now',
 )
 
 _WORD = re.compile(r"[A-Za-z0-9]+")
@@ -42,10 +53,10 @@ def classify(question: str) -> RouterResult:
     """
     normalized = _normalize(question)
 
-    if _starts_with_any(normalized, _GENERIC_PREFIXES):
+    if any(pattern.fullmatch(normalized) for pattern in _GENERIC_PATTERNS):
         return RouterResult(
             intent='generic',
-            reason='matched a conversational/assistant prefix',
+            reason='whole message is a conversational/assistant phrase',
         )
 
     if _matches_any(normalized, _UNANSWERABLE_HINTS):
@@ -64,24 +75,11 @@ def classify(question: str) -> RouterResult:
     )
 
 def _normalize(text: str) -> str:
-    """Lowercase and strip punctuation so prefix matching is predictable."""
+    """Lowercase and strip punctuation so matching is predictable."""
     text = re.sub(r"[^A-Za-z0-9\s]", ' ', text.strip())
     return re.sub(r'\s+', ' ', text).strip().lower()
 
-def _starts_with_any(normalized: str, candidates: tuple[str, ...]) -> bool:
-    tokens = _WORD.findall(normalized)
-    for phrase in candidates:
-        words = phrase.split()
-        if tokens[:len(words)] == words:
-            return True
-    return False
-
 def _matches_any(normalized: str, candidates: tuple[str, ...]) -> bool:
-    tokens = set(_WORD.findall(normalized))
-    for phrase in candidates:
-        if ' ' in phrase:
-            if phrase in normalized:
-                return True
-        elif phrase in tokens:
-            return True
-    return False
+    """Whole-word match of any candidate phrase inside ``normalized``."""
+    padded = f' {normalized} '
+    return any(f' {phrase} ' in padded for phrase in candidates)

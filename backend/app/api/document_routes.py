@@ -12,7 +12,9 @@ documents_bp = Blueprint('documents', __name__, url_prefix='/api/documents')
 @documents_bp.get('')
 def list_documents():
     try:
-        return jsonify({'documents': svc_list()})
+        docs = svc_list()
+        ready = [d for d in docs if d.get('status') == 'embedded']
+        return jsonify({'documents': docs, 'ready_ids': [d['id'] for d in ready]})
     except Exception as e:
         return jsonify({'error': str(e)}), 500
 

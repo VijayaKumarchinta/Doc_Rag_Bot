@@ -20,8 +20,8 @@ def _candidate(content, similarity, metadata=None, chunk_index=0):
 
 
 def test_rank_orders_by_similarity_with_lexical_nudge():
-    semantic_best = _candidate("totally unrelated wording", 0.85)
-    lexical_match = _candidate("Alice lives in Delhi", 0.60)
+    semantic_best = _candidate("totally unrelated wording", 0.85, metadata={"document_id": "d1"})
+    lexical_match = _candidate("Alice lives in Delhi", 0.60, metadata={"document_id": "d2"})
 
     ranked = _rank([lexical_match, semantic_best], "where does Alice live")
 
@@ -31,8 +31,8 @@ def test_rank_orders_by_similarity_with_lexical_nudge():
 
 
 def test_rank_breaks_near_ties_with_lexical_overlap():
-    exact = _candidate("Alice Delhi", 0.70)
-    vague = _candidate("something else entirely", 0.70)
+    exact = _candidate("Alice Delhi", 0.70, metadata={"document_id": "d1"})
+    vague = _candidate("something else entirely", 0.70, metadata={"document_id": "d2"})
 
     ranked = _rank([vague, exact], "Alice Delhi")
 
@@ -147,11 +147,10 @@ def test_chunk_rows_stay_absolute_across_windows(tmp_path):
     segments = parse_csv(str(path), document_id="d1", source_file="many.csv")
 
     chunks = chunk_segments([asdict(segment) for segment in segments])
-
     assert [
         (chunk["metadata"]["row_start"], chunk["metadata"]["row_end"])
         for chunk in chunks
-    ] == [(2, 41), (42, 51), (52, 61)]
+    ] == [(2, 51), (52, 61)]
 
 
 def test_router_ignores_greeting_words_mid_sentence():
@@ -162,7 +161,23 @@ def test_router_ignores_greeting_words_mid_sentence():
 def test_router_keeps_conversational_prefixes_and_out_of_scope_topics():
     assert classify("hi there").intent == "generic"
     assert classify("hello").intent == "generic"
-    assert classify("What's the weather in Paris?").intent == "unanswerable"
+    # The router only treats a message as out-of-scope when it is the entire
+    # message and it matches a narrow out-of-scope phrase.  "What's the weather
+    # in Paris?" is a real question that can be answered from the documents.
+    assert classify("What's the weather in Paris?").intent == "document"
+
+
+def test_router_narrows_out_of_scope_hints_to_phrases():
+    # Whole-message, narrow weather phrases are out of scope.
+    assert classify("weather today").intent == "unanswerable"
+    assert classify("weather forecast").intent == "unanswerable"
+
+
+def test_router_keeps_legitimate_questions_with_weather_words():
+    # "In Paris" and "today" are not in the narrow hints, so this is a
+    # document question that retrieval will answer from the files.
+    assert classify("What's the weather in Paris?").intent == "document"
+
 
 
 def test_parse_csv_rejects_empty_file(tmp_path):

@@ -52,7 +52,6 @@ def recent_turns(session_id: str, limit: int = 6) -> list[dict]:
     return [{'role': row['role'], 'content': row['content']} for row in reversed(rows)]
 
 def append_turn(session_id: str, question: str, answer: str) -> bool | None:
-    """Persist a user/assistant turn pair to the database."""
     try:
         UUID(session_id)
     except (TypeError, ValueError):
@@ -60,8 +59,9 @@ def append_turn(session_id: str, question: str, answer: str) -> bool | None:
 
     with _connect() as conn, conn.cursor() as cur:
         cur.execute(
-            '''INSERT INTO chat_messages (session_id, role, content)
-               VALUES (%s, %s, %s), (%s, %s, %s)''',
+            '''INSERT INTO chat_messages (session_id, role, content, created_at)
+               VALUES (%s, %s, %s, clock_timestamp()),
+                      (%s, %s, %s, clock_timestamp())''',
             (session_id, 'user', question,
              session_id, 'assistant', answer),
         )

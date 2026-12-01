@@ -1,4 +1,6 @@
-import { ref, watch } from 'vue'
+import { ref, watch, onMounted } from 'vue'
+import { useDocumentsStore } from '../stores/documents'
+import { getSessionMessages } from '../api/client'
 
 const KEY = 'rag_sessions_index'
 
@@ -32,6 +34,7 @@ function legacy() {
 
 export function useSessionIndex(chat) {
   const sessions = ref(read() ?? legacy())
+  const docs = useDocumentsStore()
 
   sessions.value.sort((a, b) => b.updated - a.updated)
 
@@ -62,6 +65,23 @@ export function useSessionIndex(chat) {
     persist()
   }
 
+  async function hydrate(id) {
+    const existing = sessions.value.find((s) => s.id === id)
+    if (!existing) return
+    if (existing.hydrated) return
+    try {
+      const history = await getSessionMessages(id)
+      if (history.length) {
+        existing.updated = new Date(history[0].created_at || 0).getTime() || Date.now()
+        existing.hydrated = true
+        sessions.value.sort((a, b) => b.updated - a.updated)
+        persist()
+      }
+    } catch {
+      // Keep the local index intact even when the backend is unreachable.
+    }
+  }
+
   function rename(id, title) {
     const entry = sessions.value.find((s) => s.id === id)
     const clean = String(title || '').trim()
@@ -86,5 +106,28 @@ export function useSessionIndex(chat) {
   watch(() => chat.sessionId, track, { immediate: true })
   watch(() => chat.messages.length, track, { flush: 'post' })
 
-  return { sessions, rename, remove }
+  watch(
+    () => chat.messages.value?.[chat.messages.value.length - 1],
+    (lastTurn) => {
+      if (!lastTurn || lastTurn.role !== 'user') return
+      const scope = lastTurn.meta?.scope
+      if (scope && Array.isArray(scope) && scope.length) {
+        const labelled = scope.map((id) => (typeof id === 'string' ? id : String(id)))
+        const doc = docs.documents.find((d) => labelled.includes(d.id))
+        if (doc) {
+          lastTurn.meta = { ...lastTurn.meta, scope: labelled, scopeName: doc.filename }
+        }
+      }
+    },
+    { flush: 'sync' }
+  )
+
+  onMounted(() => {
+    if (!chat.sessionId) return
+    hydrate(chat.sessionId).catch(() => {})
+    const existing = sessions.value.find((s) => s.id === chat.sessionId)
+    if (existing) existing.hydrated = true
+  })
+
+  return { sessions, hydrate, rename, remove }
 }

@@ -1,15 +1,16 @@
-import logging
 import re
 import threading
 import time
-import requests
-from ..config import Config
-from .prompt import PROMPT_SEPARATOR
 
-logging.basicConfig(level=logging.INFO)
+import requests
+
+from ..config import Config
+from .prompt import NOT_FOUND_ANSWER, NO_EXCERPTS_NOTICE, PROMPT_SEPARATOR
+
+import logging
 log = logging.getLogger(__name__)
 
-_MAX_ATTEMPTS = 3
+_MAX_ATTEMPTS = 2
 _RETRY_DELAY_S = 1.5
 _TRANSIENT_STATUS = {429, 500, 502, 503, 504}
 _KEEP_ALIVE = '30m'
@@ -20,12 +21,16 @@ _lock = threading.Lock()
 _ready = False
 _warmup_thread = None
 
+# A plain session is enough for the low request volume of this project.
+_session = requests.Session()
+
+
 def _chat_url():
     return Config.OLLAMA_BASE_URL.rstrip('/') + '/api/chat'
 
-def _post_chat(model, messages, *, num_predict, timeout=None):
-    """POST one non-streaming chat request and return Ollama's JSON reply."""
-    payload = {
+
+def _payload(model, messages, *, num_predict):
+    return {
         'model': model,
         'messages': messages,
         'stream': False,
@@ -37,14 +42,22 @@ def _post_chat(model, messages, *, num_predict, timeout=None):
             'num_predict': num_predict,
         },
     }
-    response = requests.post(
-        _chat_url(), json=payload, timeout=timeout or Config.OLLAMA_REQUEST_TIMEOUT
+
+
+def _post_chat(model, messages, *, num_predict, timeout=None):
+    """POST one non-streaming chat request and return Ollama's JSON reply."""
+    response = _session.post(
+        _chat_url(),
+        json=_payload(model, messages, num_predict=num_predict),
+        timeout=timeout or Config.OLLAMA_REQUEST_TIMEOUT,
     )
     response.raise_for_status()
     return response.json()
 
+
 def _clean(text):
     return _THINK_BLOCK.sub('', text or '').strip()
+
 
 def warm_up():
     """Load the answer model into Ollama now; safe to call repeatedly."""
@@ -67,11 +80,13 @@ def warm_up():
             Config.OLLAMA_MODEL, time.perf_counter() - started,
         )
 
+
 def _warm_up_safely():
     try:
         warm_up()
     except Exception:
         log.exception('answer-model warm-up failed; the model will load on first use')
+
 
 def start_warm_up():
     """Warm the answer model on a daemon thread so startup stays fast."""
@@ -97,18 +112,50 @@ def _is_transient(error):
     return isinstance(status, int) and status in _TRANSIENT_STATUS
 
 
-def _ask(model, system, user, *, num_predict):
+def _messages(system, user):
     messages = []
     if system:
         messages.append({'role': 'system', 'content': system})
     messages.append({'role': 'user', 'content': user})
+    return messages
 
-    data = None
+
+def _split_prompt(prompt_text):
+    """Split ``build_prompt`` output into (system, user)."""
+    system, separator, user = prompt_text.partition(PROMPT_SEPARATOR)
+    if not separator:
+        return '', prompt_text
+    return system, user
+
+
+def _has_no_excerpts(user):
+    return user.rstrip().endswith(NO_EXCERPTS_NOTICE)
+
+
+def _resolve_model(model):
+    model = model or Config.OLLAMA_MODEL
+    if not model:
+        raise RuntimeError('No answer model configured.')
+    return model
+
+
+def _ask(model, system, user, *, num_predict):
+    messages = _messages(system, user)
+
+    last_error = None
     for attempt in range(1, _MAX_ATTEMPTS + 1):
         try:
             data = _post_chat(model, messages, num_predict=num_predict)
-            break
+            message = (data or {}).get('message') or {}
+            raw = message.get('content') or ''
+            log.info(
+                'ollama reply: content=%d chars, thinking=%d chars, done_reason=%s',
+                len(raw), len(message.get('thinking') or ''),
+                (data or {}).get('done_reason'),
+            )
+            return _clean(raw), (data or {}).get('done_reason')
         except Exception as error:
+            last_error = error
             if not _is_transient(error):
                 raise
             if attempt == _MAX_ATTEMPTS:
@@ -117,13 +164,7 @@ def _ask(model, system, user, *, num_predict):
                 ) from error
             time.sleep(_RETRY_DELAY_S * attempt)
 
-    message = (data or {}).get('message') or {}
-    raw = message.get('content') or ''
-    log.info(
-        'ollama reply: content=%d chars, thinking=%d chars, done_reason=%s',
-        len(raw), len(message.get('thinking') or ''), (data or {}).get('done_reason'),
-    )
-    return _clean(raw), (data or {}).get('done_reason')
+    return '', (last_error or '').__class__.__name__
 
 
 def generate_answer(prompt_text, model=None):
@@ -131,29 +172,20 @@ def generate_answer(prompt_text, model=None):
 
     ``prompt.build_prompt`` joins the system instruction and the user turn with
     ``PROMPT_SEPARATOR``; the first part is sent as the system message and the
-    remainder as the user message.
+    remainder as the user message. When retrieval found no excerpts, the canned
+    not-found reply is returned without calling the model.
     """
-    if model is None:
-        model = Config.OLLAMA_MODEL
-    if not model:
-        raise RuntimeError('No answer model configured.')
+    model = _resolve_model(model)
+    system, user = _split_prompt(prompt_text)
 
-    system, separator, user = prompt_text.partition(PROMPT_SEPARATOR)
-    if not separator:
-        system, user = '', prompt_text
+    if _has_no_excerpts(user):
+        return NOT_FOUND_ANSWER
 
     text, reason = _ask(model, system, user, num_predict=Config.OLLAMA_NUM_PREDICT)
     if text:
         return text
 
-    log.warning('empty answer (done_reason=%s); retrying with /no_think', reason)
-    text, reason = _ask(
-        model, system, user + '\n\n/no_think', num_predict=Config.OLLAMA_NUM_PREDICT * 2
-    )
-    if text:
-        return text
-
-    log.error('answer model %s returned no text twice (done_reason=%s)', model, reason)
+    log.error('answer model %s returned no text (done_reason=%s)', model, reason)
     return (
         'The model did not produce an answer. Please try again, or ask a more '
         'specific question about the document.'

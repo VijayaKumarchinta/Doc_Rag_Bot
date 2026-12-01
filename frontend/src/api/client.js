@@ -3,19 +3,33 @@ import axios from 'axios'
 const api = axios.create({ baseURL: '/api', timeout: 300000 })
 
 const UPLOAD_TIMEOUT_MS = 180000
+const UPLOAD_RETRIES = 2
+const UPLOAD_RETRY_DELAY_MS = 1500
 const CHAT_ATTEMPTS = 3
 const CHAT_RETRY_DELAY_MS = 1500
 
 export async function listDocuments() {
   const { data } = await api.get('/documents')
-  return data?.documents || []
+  if (Array.isArray(data)) return data
+  return Array.isArray(data?.documents) ? data.documents : []
 }
 
 export async function uploadDocument(file) {
   const formData = new FormData()
   formData.append('file', file)
-  const { data } = await api.post('/documents/upload', formData, { timeout: UPLOAD_TIMEOUT_MS })
-  return data
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      const { data } = await api.post('/documents/upload', formData, {
+        timeout: UPLOAD_TIMEOUT_MS,
+      })
+      return data
+    } catch (error) {
+      const status = error?.response?.status
+      const retryable = !status || status >= 500
+      if (!retryable || attempt >= UPLOAD_RETRIES + 1) throw error
+      await new Promise((resolve) => setTimeout(resolve, UPLOAD_RETRY_DELAY_MS))
+    }
+  }
 }
 
 export async function deleteDocument(docId) {
@@ -27,13 +41,14 @@ export async function askQuestion(question, documentIds = null, sessionId = null
     try {
       const { data } = await api.post(
         '/chat',
-        { question, document_ids: documentIds, session_id: sessionId },
+        { question, document_ids: documentIds ?? [], session_id: sessionId },
         { signal },
       )
       return data
     } catch (error) {
       const status = error?.response?.status
-      if (axios.isCancel(error) || status >= 400 || attempt >= CHAT_ATTEMPTS) throw error
+      const retryable = !status || status === 502 || status === 503
+      if (axios.isCancel(error) || !retryable || attempt >= CHAT_ATTEMPTS) throw error
       await new Promise((resolve) => setTimeout(resolve, CHAT_RETRY_DELAY_MS * attempt))
     }
   }
@@ -41,23 +56,28 @@ export async function askQuestion(question, documentIds = null, sessionId = null
 
 export async function getSessionMessages(sessionId) {
   const { data } = await api.get(`/sessions/${sessionId}/messages`)
-  return data?.messages || []
+  return Array.isArray(data?.messages) ? data.messages : []
 }
 
 export function errorMessage(error) {
-  if (
-    error?.code === 'ECONNABORTED'
-    || error?.message?.includes('timeout')
-    || error?.message?.includes('Network Error')
-  ) {
-    return 'The answer is taking longer than expected. This can happen while the local model loads. Check the backend logs and try again.'
-  }
   const body = error?.response?.data
+  const detail = body?.detail
   if (body?.error) {
-    return body.detail ? `${body.error}: ${body.detail}` : body.error
+    return detail
+      ? `${body.error}: ${detail}`
+      : String(body.error)
   }
-  if (error?.request) {
+  if (error?.response?.statusText) {
+    return error.response.statusText
+  }
+  if (error?.request && !error?.response) {
     return 'The server is not reachable. Check that the backend is running.'
+  }
+  if (error?.code === 'ECONNABORTED' || error?.message?.includes('timeout')) {
+    return 'The operation timed out. If a model is loading, check the backend logs and try again.'
+  }
+  if (error?.response?.data && typeof error.response.data === 'string') {
+    return error.response.data
   }
   return error?.message || 'Request failed'
 }

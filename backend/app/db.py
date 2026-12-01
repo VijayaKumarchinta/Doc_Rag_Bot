@@ -1,14 +1,28 @@
 import psycopg2
+from psycopg2 import pool
 from pgvector.psycopg2 import register_vector
 
 from contextlib import contextmanager
 from .config import Config
 
 
+_connection_pool = None
+
+
+def _get_pool():
+    """Lazy-initialize a connection pool for reusable DB connections."""
+    global _connection_pool
+    if _connection_pool is None:
+        _connection_pool = pool.SimpleConnectionPool(
+            1, 8, Config.DATABASE_URL, connect_timeout=10
+        )
+    return _connection_pool
+
+
 @contextmanager
 def connection(*, with_pgvector=False):
-    """Yield a connection scoped to ``rag, public`` and close it on exit."""
-    conn = psycopg2.connect(Config.DATABASE_URL, connect_timeout=10)
+    """Yield a connection from the pool; return it when done."""
+    conn = _get_pool().getconn()
     try:
         with conn.cursor() as cur:
             cur.execute('SET search_path TO rag, public')
@@ -21,4 +35,4 @@ def connection(*, with_pgvector=False):
         conn.rollback()
         raise
     finally:
-        conn.close()
+        _get_pool().putconn(conn)

@@ -53,9 +53,10 @@ def ask():
     result['session_id'] = session_id
     return result
 
-
 @chat_bp.get('/sessions/<session_id>/messages')
 def messages(session_id):
+    if not session_store.is_valid_session_id(session_id):
+        return {'error': 'Invalid session id'}, 400
     return {
         'session_id': session_id,
         'messages': session_store.history(session_id),

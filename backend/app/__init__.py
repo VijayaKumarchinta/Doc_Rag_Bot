@@ -1,3 +1,4 @@
+import logging.handlers
 import logging
 import os
 
@@ -10,6 +11,7 @@ from .extensions import cors
 
 _logging_configured = False
 
+
 def _configure_logging():
     """Send application logs to backend/logs/app.log as well as the console."""
     global _logging_configured
@@ -20,10 +22,15 @@ def _configure_logging():
     log_dir = os.path.join(
         os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'logs'
     )
+
     try:
         os.makedirs(log_dir, exist_ok=True)
-        handler = logging.FileHandler(
-            os.path.join(log_dir, 'app.log'), encoding='utf-8', delay=True
+        handler = logging.handlers.RotatingFileHandler(
+            os.path.join(log_dir, 'app.log'),
+            maxBytes=10 * 1024 * 1024,
+            backupCount=5,
+            encoding='utf-8',
+            delay=True,
         )
     except OSError:
         handler = logging.StreamHandler()
@@ -34,9 +41,16 @@ def _configure_logging():
     handler.setLevel(logging.INFO)
 
     app_logger = logging.getLogger('app')
-    app_logger.setLevel(logging.INFO)
+    app_logger.setLevel(max(Config.LOG_LEVEL, logging.WARNING))
     if not app_logger.handlers:
         app_logger.addHandler(handler)
+
+    logging.getLogger('werkzeug').setLevel(
+        Config.LOG_LEVEL if Config.FLASK_ENV == 'production' else logging.WARNING
+    )
+    logging.getLogger('sqlalchemy.engine').setLevel(logging.WARNING)
+    logging.getLogger('sqlalchemy.pool').setLevel(logging.WARNING)
+
 
 def create_app(config_class=Config):
     _configure_logging()

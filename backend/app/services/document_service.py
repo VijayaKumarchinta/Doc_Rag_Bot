@@ -4,6 +4,7 @@ import psycopg2.extras
 
 from ..config import Config
 from ..db import connection as _connect
+from ..ingestion.ingestion_service import submit_ingest
 from ..utils.file_validation import validate_upload
 from ..utils.file_hash import sha256_of_stream
 
@@ -15,10 +16,6 @@ def _safe_filename(filename):
     name = name.replace('\x00', '').strip()
     return name or 'document'
 
-def _queue_ingest(doc_id, filename, file_type):
-    """Start ingestion in the background; imported lazily to keep startup fast."""
-    from ..ingestion.ingestion_service import submit_ingest
-    return submit_ingest(doc_id, filename, file_type)
 
 def _row_to_dict(row):
     return {
@@ -34,9 +31,18 @@ def _row_to_dict(row):
 def list_documents():
     with _connect() as conn, conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cur:
         cur.execute(
-            f'SELECT {_DOCUMENT_COLUMNS} FROM documents ORDER BY uploaded_at DESC'
+            f"""SELECT d.{_DOCUMENT_COLUMNS}, COUNT(v.id) AS chunks
+               FROM documents d
+               LEFT JOIN vector_records v ON v.document_id = d.id
+               GROUP BY d.id
+               ORDER BY d.uploaded_at DESC"""
         )
-        return [_row_to_dict(r) for r in cur.fetchall()]
+        result = []
+        for r in cur.fetchall():
+            doc = _row_to_dict(r)
+            doc['chunks'] = int(r['chunks'] or 0)
+            result.append(doc)
+        return result
 
 def get_document(doc_id):
     try:
@@ -45,11 +51,19 @@ def get_document(doc_id):
         return None
     with _connect() as conn, conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cur:
         cur.execute(
-            f'SELECT {_DOCUMENT_COLUMNS} FROM documents WHERE id = %s',
+            f"""SELECT d.{_DOCUMENT_COLUMNS}, COUNT(v.id) AS chunks
+               FROM documents d
+               LEFT JOIN vector_records v ON v.document_id = d.id
+               WHERE d.id = %s
+               GROUP BY d.id""",
             (doc_id,),
         )
         row = cur.fetchone()
-        return _row_to_dict(row) if row else None
+        if not row:
+            return None
+        doc = _row_to_dict(row)
+        doc['chunks'] = int(row['chunks'] or 0)
+        return doc
 
 def delete_document(doc_id):
     doc = get_document(doc_id)
@@ -96,9 +110,11 @@ def upload_document(file_storage, filename, mimetype):
     if existing:
         doc = _row_to_dict(existing)
         if doc['status'] != 'embedded':
-            _queue_ingest(doc['id'], doc['filename'], doc['file_type'])
-            doc['status'] = 'processing'
-            doc['error'] = None
+            submit_ingest(doc['id'], doc['filename'], doc['file_type'])
+        # Keep the real current status/error; do not overwrite a failed document
+        # with a fresh "processing" placeholder.
+        doc['status'] = existing['status']
+        doc['error'] = existing['error']
         return {'duplicate': True, 'document': doc}
 
     os.makedirs(Config.UPLOAD_DIR, exist_ok=True)
@@ -122,5 +138,5 @@ def upload_document(file_storage, filename, mimetype):
             pass
         raise
 
-    _queue_ingest(doc_id, filename, file_type)
+    submit_ingest(doc_id, filename, file_type)
     return {'duplicate': False, 'document': _row_to_dict(row)}

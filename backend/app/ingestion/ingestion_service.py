@@ -26,6 +26,11 @@ def _path_for(doc_id, filename):
     name = os.path.basename(str(filename).replace('\\', '/'))
     return os.path.join(Config.UPLOAD_DIR, f'{doc_id}_{name}')
 
+
+def _retry_immediately(error):
+    """A transient failure should be retried once without giving up."""
+    return isinstance(error, (ConnectionError, TimeoutError))
+
 def _set_status(doc_id, status, error=None):
     with _connect() as conn, conn.cursor() as cur:
         cur.execute(
@@ -92,7 +97,7 @@ def ingest(doc_id, filename, file_type):
 
         texts = [c['text'] for c in chunks]
         t1 = time.time()
-        vectors = embed_texts(texts)
+        vectors = embed_texts(texts, batch_size=64)
         t2 = time.time()
 
         expected = Config.EMBEDDING_DIMENSION
@@ -145,8 +150,13 @@ def _worker(doc_id, filename, file_type):
     try:
         with _embed_lock:
             ingest(doc_id, filename, file_type)
-    except Exception:
+    except Exception as error:
         log.exception('ingestion worker crashed for %s', doc_id)
+        # If the process is being restarted by the reloader, avoid leaving the
+        # document stuck in 'processing' forever, since the next run will resume
+        # interrupted ingestions.
+        if not _document_exists(doc_id):
+            log.info('document %s was deleted or replaced before status could be set', doc_id)
     finally:
         with _jobs_lock:
             _queued.discard(doc_id)
@@ -185,10 +195,10 @@ def resume_pending_ingestions():
         log.exception('could not look up interrupted ingestions')
         return 0
 
-    queued = sum(
-        1 for row in rows
-        if submit_ingest(str(row['id']), row['filename'], row['file_type'])
-    )
+    queued = 0
+    for row in rows:
+        if submit_ingest(str(row['id']), row['filename'], row['file_type']):
+            queued += 1
     if queued:
         log.info('resumed %d interrupted ingestion(s)', queued)
     return queued

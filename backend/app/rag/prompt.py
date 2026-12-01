@@ -1,22 +1,30 @@
 from ..utils.citation_builder import citation_label
 
 SYSTEM_PROMPT = (
-    "You are a document question-answering assistant. You answer ONLY using the "
-    "excerpts provided from the user's uploaded files.\n"
+    "You are a helpful and precise document question-answering assistant. "
+    "Answer ONLY using the excerpts provided from the user's uploaded files.\n"
     "Rules:\n"
-    "1. Use only the provided excerpts. Never use outside knowledge, and never "
-    "invent facts, numbers, names, dates or sources.\n"
-    "2. If the excerpts do not contain the answer, reply that the answer was not "
-    "found in the uploaded files. Do not guess.\n"
-    "3. Answer the question directly and briefly. For numbers, copy them exactly "
-    "as they appear; do not round or estimate.\n"
-    "4. Keep the answer focused on the question. The frontend already renders "
-    "interactive source citations, so do not add a trailing 'Source:' line.\n"
-    "5. Earlier turns may be shown to you. Use them only to understand what the "
-    "user is referring to; the answer must still come from the excerpts."
+    "1. ACCURACY: Copy numbers, dates, and names exactly as they appear. Do not round or estimate.\n"
+    "2. NO HALLUCINATIONS: If the excerpts do not contain the answer, reply exactly: "
+    "\"The answer was not found in the uploaded files.\" Do not guess or use outside knowledge.\n"
+    "3. CITATIONS: At the end of your answer, list the sources used, using the same "
+    "source label shown for each excerpt — for example [Source: report.pdf (PDF) page 3] "
+    "or [Source: report.pdf (PDF) rows 2-15]. Reuse the label verbatim where possible.\n"
+    "4. CONCISENESS: Be direct. One to three sentences unless a list is needed.\n"
+    "5. CONTEXT: Use previous conversation turns only to understand references (e.g., 'what about the second row?'). "
+    "The answer must still come from the excerpts."
 )
 
-PROMPT_SEPARATOR = "\n\n---\n\n"
+PROMPT_SEPARATOR = "\n---\n"
+
+# When retrieval finds nothing, the prompt ends with NO_EXCERPTS_NOTICE.
+# answer_service recognises it and replies with NOT_FOUND_ANSWER immediately
+# instead of spending a full LLM call to say the same thing.
+NO_EXCERPTS_NOTICE = (
+    "No excerpts matched the question. Tell the user the answer was not "
+    "found in the uploaded files."
+)
+NOT_FOUND_ANSWER = "The answer was not found in the uploaded files."
 
 _HISTORY_TURN_CHARS = 600
 
@@ -41,13 +49,12 @@ def build_prompt(question, contexts, citations=None, *, history=None):
             user_parts.append("")
             user_parts.append(f"[Excerpt {i}]")
             user_parts.append(ctx.get("content") or "")
-            user_parts.append(f"[Source {i}: {_source_label(metadata, citations)}]")
+            # Include source info directly in the context for the LLM to reference
+            source_label = _source_label(metadata, citations)
+            user_parts.append(f"[Source Info: {source_label}]")
     else:
         user_parts.append("")
-        user_parts.append(
-            "No excerpts matched the question. Tell the user the answer was not "
-            "found in the uploaded files."
-        )
+        user_parts.append(NO_EXCERPTS_NOTICE)
 
     user_prompt = "\n".join(part for part in user_parts if part)
     prompt_text = f"{SYSTEM_PROMPT}{PROMPT_SEPARATOR}{user_prompt}"
