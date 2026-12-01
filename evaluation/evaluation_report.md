@@ -39,31 +39,6 @@ Three documents were uploaded and indexed:
 
 ---
 
-## Analysis
-
-### What worked (8/8 factual + 1/3 unanswerable correct)
-
-- **PDF factual questions:** 6/6 correct. CEO, Business Website fee, net pay, earned leave, working hours, maternity leave all answered correctly with proper page citations.
-- **CSV aggregation:** Correct via pandas table path (avg burner load = 80.22).
-- **CSV max computation:** Correct via pandas table path with synonym column matching (max oil temp = 191.63).
-- **Unanswerable detection:** 1/3 correct. Weather question correctly declined; capital of France fixed by retrieval threshold; Tesla CEO still fails.
-
-### What failed (2/11)
-
-1. **Tesla CEO (still failing):** The model retrieved the Trivi CEO chunk (similarity 0.35) but incorrectly applied "Chinta Vijayakumar" as Tesla's CEO. The retrieval similarity (0.32-0.40) is above the 0.30 threshold, so the LLM is still called. This is an entity-level grounding failure — the model knows "CEO" and "Chinta Vijayakumar" co-occur in the retrieved text but doesn't verify the company name matches the question.
-
-### Root causes (remaining)
-
-- **Entity confusion (Tesla CEO):** The model retrieves a chunk about Trivi's CEO but incorrectly substitutes it for Tesla. The 1.7B model doesn't verify that the entity in the question (Tesla) matches the entity in the retrieved context (Trivi). The retrieval similarity is high enough (0.32-0.40) to pass the threshold but the content is about the wrong company.
-
-### Root causes (fixed)
-
-- **Max oil temp:** Column name mismatch — "oil temperature" didn't match `oil_temp_pv`. Fixed with synonym substring matching in `table_ops._match_column`.
-- **Capital of France:** Low-confidence retrieval — chunks had 0.16-0.22 similarity but LLM was still called. Fixed with 0.30 similarity threshold in `chat_service._low_confidence_retrieval`.
-- **General knowledge leakage:** Addressed by strengthening the system prompt (NO OUTSIDE KNOWLEDGE rule) and the retrieval threshold.
-
----
-
 ## Metrics
 
 | Metric | Value |
@@ -87,6 +62,27 @@ Three fixes were implemented and pushed to `origin/main`:
 
 3. **`backend/app/rag/prompt.py`** — Strengthened `SYSTEM_PROMPT` with explicit "NO OUTSIDE KNOWLEDGE" rule including examples (do not substitute one company's info for another).
 
-### Remaining
+---
 
-- **Tesla CEO grounding failure:** The model still conflates Trivi's CEO with Tesla's CEO. The retrieval similarity (0.32-0.40) passes the 0.30 threshold. This requires an entity-verification step: after retrieval, check if the entities in the question (e.g., "Tesla") appear in the retrieved chunks. If not, return not-found. This is harder than the current threshold approach because the chunks are topically related (company/CEO info) but about the wrong entity.
+## What worked
+
+- **PDF factual questions:** 6/6 correct with accurate page citations. The model reliably extracts names, numbers, and policy details from the 9-page manual.
+- **CSV structured queries:** Both the average (80.22) and maximum (191.63) compute correctly via the pandas path once the column is matched. Deterministic computation beats LLM arithmetic.
+- **Unanswerable routing:** The weather question is correctly declined via the keyword hint router without consuming an LLM call.
+- **Citation fidelity:** Every correct answer carries a citation pointing to the correct file, page, and chunk.
+
+## What failed
+
+- **Tesla CEO grounding:** The model retrieves the Trivi CEO chunk (similarity 0.35) and incorrectly applies "Chinta Vijayakumar" as Tesla's CEO. The 1.7B model does not verify that the entity in the question matches the entity in the retrieved context. This is the only remaining failure.
+- **First-pass max oil temp (now fixed):** Earlier the model answered 185.29 instead of 191.63 because "oil temperature" did not match the `oil_temp_pv` column, so the question fell through to the LLM which couldn't compute the max across 8 chunks.
+- **First-pass capital of France (now fixed):** Earlier the model answered "Paris" from general knowledge because low-similarity chunks (0.16-0.22) reached the LLM.
+
+## What I would improve
+
+1. **Entity-verification gate.** After retrieval, check whether the key entities in the question (company names, people, places) appear in the retrieved chunks. If the question asks about Tesla but the chunks only mention Trivi, return not-found instead of calling the LLM. This is the direct fix for the remaining Tesla CEO failure.
+
+2. **Larger model benchmark.** Qwen3:1.7B is fast on CPU but struggles with entity disambiguation and multi-chunk reasoning. Benchmarking qwen3:4B or qwen3:7B would show whether the remaining failures are model-capacity limits or architectural gaps.
+
+3. **Higher retrieval threshold or reranker.** The 0.30 threshold fixed the capital-of-France case but the Tesla CEO chunks scored 0.32-0.40. A reranker or a higher threshold with a fallback overview reply would reduce false-positive retrieval without losing real matches.
+
+4. **Expand the evaluation set.** 11 questions is a starting point. More entity-confusion questions (e.g., "Who is the CEO of [company not in files]?") and more CSV computation questions (min, sum, count, filter) would give a clearer picture of where the system is reliable.
