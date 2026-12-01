@@ -780,7 +780,7 @@ Prioritize improvements only after the baseline implementation is tested.
 
 See [`evaluation/test_questions.csv`](evaluation/test_questions.csv) for the 10-question test set and [`evaluation/evaluation_report.md`](evaluation/evaluation_report.md) for results.
 
-**Score: 10/10 (100%)** — all factual questions answered correctly with proper citations, all unanswerable questions correctly declined.
+**Score: 9/11 (81.8%)** — 8/8 factual questions correct, 1/3 unanswerable correct. See [evaluation report](evaluation/evaluation_report.md) for details.
 
 ---
 
