@@ -56,7 +56,6 @@ _NOT_FOUND_REPLY = (
     "answer questions about the files you have uploaded."
 )
 
-
 def _load_table_df(document_id):
     """Load a CSV or a single-sheet Excel file into a DataFrame.
 
@@ -105,7 +104,6 @@ def _load_table_df(document_id):
         log.warning('table_ops: could not load table document %s', document_id, exc_info=True)
         return None
 
-
 class ChatService:
     def __init__(self, *, top_k=None):
         self._top_k = top_k
@@ -142,10 +140,6 @@ class ChatService:
             )
             log.debug('retrieved %d snippet(s) for %s', len(snippets), retrieval_question)
 
-            # Summarization/overview questions ("summarize the document", "what is this
-            # document about", "give me an overview") often fail to match specific
-            # content words. When retrieval returns almost nothing, expand to more
-            # chunks so the LLM can still synthesize a grounded overview.
             if len(snippets) <= 1 and _is_overview_question(question):
                 extra = retrieve(
                     retrieval_question,
@@ -171,8 +165,6 @@ class ChatService:
                 )
                 answer = generate_answer(prompt_text)
 
-        # If retrieval still produced almost nothing for an overview-style question,
-        # give the user a more helpful reply than a bare "not found".
         if answer == NOT_FOUND_ANSWER and _is_overview_question(question):
             answer = _overview_fallback(question, document_ids)
 
@@ -231,7 +223,6 @@ class ChatService:
     def _unanswerable_answer(routing):
         return routing.follow_up_question or _NOT_FOUND_REPLY
 
-
 def _is_overview_question(question: str) -> bool:
     """Return True when the question is a document overview/summarization request."""
     normalized = ' '.join(question.lower().split())
@@ -241,7 +232,6 @@ def _is_overview_question(question: str) -> bool:
         'what is this about', 'what is the document',
     )
     return any(marker in normalized for marker in overview_markers)
-
 
 def _overview_fallback(question: str, document_ids: list[str] | None) -> str:
     """A more helpful reply when an overview question matches no excerpts."""
@@ -256,20 +246,17 @@ def _overview_fallback(question: str, document_ids: list[str] | None) -> str:
         "section name from the document."
     )
 
-
 def _low_confidence_retrieval(snippets):
     """Return True when retrieval found snippets but all have low similarity.
 
     When the top chunks all score below SIMILARITY_THRESHOLD, the question is
     likely not about the uploaded documents, so skip the LLM call and return
     not-found directly. This prevents the model from reaching for general
-# knowledge when no real matches exist.
     """
     if not snippets:
         return False
     threshold = 0.30
     return all(s.get('similarity', 0) < threshold for s in snippets)
-
 
 def _retrieval_query(question, history):
     earlier = [turn['content'] for turn in history if turn.get('role') == 'user']

@@ -23,10 +23,7 @@ class Config:
     LLM_PROVIDER = os.getenv('LLM_PROVIDER', 'ollama')
     OLLAMA_BASE_URL = os.getenv('OLLAMA_BASE_URL', 'http://localhost:11434')
     OLLAMA_REQUEST_TIMEOUT = _int_env('OLLAMA_REQUEST_TIMEOUT', 120)
-    # 8192 so the system prompt, several chunks and 1500 reserved output tokens
-    # do not overflow the context window and drop the system prompt from the start.
     OLLAMA_NUM_CTX = _int_env('OLLAMA_NUM_CTX', 8192)
-    # Keep answers concise: a 1.7B model rambles with a 1500-token budget.
     OLLAMA_NUM_PREDICT = _int_env('OLLAMA_NUM_PREDICT', 400)
 
     EMBEDDING_MODEL = os.getenv('EMBEDDING_MODEL', 'Qwen/Qwen3-Embedding-0.6B')

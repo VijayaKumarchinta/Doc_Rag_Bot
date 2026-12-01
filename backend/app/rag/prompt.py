@@ -21,9 +21,6 @@ SYSTEM_PROMPT = (
 
 PROMPT_SEPARATOR = "\n---\n"
 
-# When retrieval finds nothing, the prompt ends with NO_EXCERPTS_NOTICE.
-# answer_service recognises it and replies with NOT_FOUND_ANSWER immediately
-# instead of spending a full LLM call to say the same thing.
 NO_EXCERPTS_NOTICE = (
     "No excerpts matched the question. Tell the user the answer was not "
     "found in the uploaded files."
@@ -31,7 +28,6 @@ NO_EXCERPTS_NOTICE = (
 NOT_FOUND_ANSWER = "The answer was not found in the uploaded files."
 
 _HISTORY_TURN_CHARS = 600
-
 
 def build_prompt(question, contexts, citations=None, *, history=None):
     """Return (prompt_text, summary) for the given question and excerpts.
@@ -53,7 +49,6 @@ def build_prompt(question, contexts, citations=None, *, history=None):
             user_parts.append("")
             user_parts.append(f"[Excerpt {i}]")
             user_parts.append(ctx.get("content") or "")
-            # Include source info directly in the context for the LLM to reference
             source_label = _source_label(metadata, citations)
             user_parts.append(f"[Source Info: {source_label}]")
     else:
@@ -80,7 +75,6 @@ def _history_block(history):
         lines.append(f"{label}: {content}")
 
     return lines if len(lines) > 1 else []
-
 
 def _user_prompt_summary(contexts, citations):
     return {

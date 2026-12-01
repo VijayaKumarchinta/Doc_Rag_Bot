@@ -13,7 +13,6 @@ _OPS = (
 _WORD = re.compile(r"[a-z0-9]+")
 _COMPARISON = re.compile(r'(?:=|equals?|is)\s*(-?\d+(?:\.\d+)?)\s*$')
 
-
 def answer_table_question(question, df, source_file):
     """Exact pandas answer for average/sum/count/max/min over one numeric column.
 
@@ -34,7 +33,6 @@ def answer_table_question(question, df, source_file):
 
     return {'answer': text, 'label': _label(source_file, df, column, op)}
 
-
 def _detect_op(q):
     """Return the operation name when the question contains one of its words
     as a whole word or phrase. ``total``/``sum`` etc. only match as whole tokens
@@ -49,7 +47,6 @@ def _detect_op(q):
             elif word in _WORD.findall(q):
                 return name
     return None
-
 
 def _match_column(columns, q):
     """Find a column whose name appears in the question.
@@ -70,11 +67,8 @@ def _match_column(columns, q):
         if not name:
             continue
         if ' ' in name:
-            # Multi-word column: check phrase match first
             if name in q_normalized:
                 return col
-            # Check if any substantial part of the column name appears in the question
-            # e.g. 'oil temp pv' should match 'oil temperature' because 'oil temp' is close
             name_words = name.split()
             for i in range(len(name_words)):
                 for j in range(i + 1, len(name_words) + 1):
@@ -84,10 +78,8 @@ def _match_column(columns, q):
         elif len(name) > 2 and name in q_words:
             return col
         elif len(name) > 3 and name in q_normalized:
-            # Single word column that appears as part of a phrase in the question
             return col
     return None
-
 
 def _compute(op, q, df, column):
     if op == 'average':
@@ -113,7 +105,6 @@ def _compute(op, q, df, column):
         f'The {"highest" if op == "max" else "lowest"} {column} '
         f'is {row[column]:g} (row {i + 2}: {others}).'
     )
-
 
 def _label(source_file, df, column, op):
     """Human-readable source label for a table-ops answer.

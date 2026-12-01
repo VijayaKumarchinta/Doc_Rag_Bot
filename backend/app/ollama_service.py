@@ -32,19 +32,15 @@ _STARTUP_TIMEOUT_S = _POLL_ATTEMPTS * _POLL_INTERVAL_S
 
 _OLLAMA_URL_PREFIX = Config.OLLAMA_BASE_URL.rstrip('/') + '/api'
 
-
 def _find_ollama_cli() -> str | None:
     """Return the path to the ``ollama`` CLI when it is on ``PATH``, else None."""
     candidate = shutil.which('ollama')
     if candidate:
         return candidate
-    # Windows: Ollama ships in the user's LocalApps folder, which may not be on
-    # PATH in every shell. Check the known install location as a fallback.
     localapp = os.path.expanduser('~/AppData/Local/Programs/Ollama/ollama.exe')
     if os.path.isfile(localapp):
         return localapp
     return None
-
 
 def _ollama_reachable() -> bool:
     """True when the Ollama service answers the tags endpoint."""
@@ -54,7 +50,6 @@ def _ollama_reachable() -> bool:
     except requests.RequestException:
         return False
 
-
 def _start_ollama_service(cli: str) -> subprocess.Popen | None:
     """Start Ollama as a detached background process.
 
@@ -62,9 +57,6 @@ def _start_ollama_service(cli: str) -> subprocess.Popen | None:
     could not even be attempted.
     """
     try:
-        # Detach the child so this process (and the WSGI reloader) can exit
-        # without killing Ollama. On Windows, ``CREATE_NO_WINDOW`` keeps the
-        # console clean, and redirecting the handles avoids inherited pipes.
         start = {
             'stdin': subprocess.DEVNULL,
             'stdout': subprocess.DEVNULL,
@@ -77,7 +69,6 @@ def _start_ollama_service(cli: str) -> subprocess.Popen | None:
     except Exception:
         log.exception('could not start the Ollama service')
         return None
-
 
 def ensure_ollama(*, force: bool = False) -> bool:
     """Make sure an Ollama service is reachable before the backend serves traffic.
@@ -110,9 +101,6 @@ def ensure_ollama(*, force: bool = False) -> bool:
 
     if _ollama_reachable() and force:
         log.info('forcing restart of the existing Ollama service')
-        # No clean per-instance kill is available from the CLI for a locally
-        # launched serve process; leave a reachable service alone and rely on
-        # the warm-up retry logic below rather than tearing it down.
 
     try:
         proc = _start_ollama_service(cli)
@@ -122,7 +110,6 @@ def ensure_ollama(*, force: bool = False) -> bool:
         return False
 
     if proc.poll() is not None:
-        # The process exited immediately — treat as failure.
         log.warning('ollama serve exited immediately (code %s)', proc.returncode)
         return False
 
@@ -148,7 +135,6 @@ def ensure_ollama(*, force: bool = False) -> bool:
         _STARTUP_TIMEOUT_S,
     )
     return False
-
 
 def ollama_cli_path() -> str | None:
     """Path to the ``ollama`` CLI when available, else None."""

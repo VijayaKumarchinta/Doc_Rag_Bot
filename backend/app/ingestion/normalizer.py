@@ -32,13 +32,11 @@ def text_segment(text, *, document_id, source_file, file_type, page_number=None,
 def clean_pdf_page_text(text):
     return _collapse_ws(text or '')
 
-
 def rows_to_tsv(headers, rows):
     lines = ['\t'.join(str(h) for h in headers)]
     for r in rows:
         lines.append('\t'.join('' if v is None else str(v) for v in r))
     return '\n'.join(lines)
-
 
 def segment_to_dict(seg):
     return asdict(seg)

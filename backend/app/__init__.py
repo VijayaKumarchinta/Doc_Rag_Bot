@@ -11,7 +11,6 @@ from .extensions import cors
 
 _logging_configured = False
 
-
 def _configure_logging():
     """Send application logs to backend/logs/app.log using a rotating file handler."""
     global _logging_configured
@@ -43,34 +42,21 @@ def _configure_logging():
     app_logger = logging.getLogger('app')
     app_logger.setLevel(max(Config.LOG_LEVEL, logging.DEBUG if Config.FLASK_ENV_LOWER == 'development' else logging.WARNING))
 
-    # Remove every handler that is already attached to app_logger (Flask's
-    # default StreamHandler as well as any leftover from a previous
-    # create_app() call).  We also walk up to the parent so that a handler
-    # attached to the root logger does not find its way onto app_logger via
-    # propagation.
     for logger in (app_logger,):
-        # Detach any handlers placed directly on this logger.
         del logger.handlers[:]
 
     app_logger.propagate = False
 
-    # When the rotating file handler could not be opened, fall back to a no-op
-    # handler so ``app.logger`` always keeps exactly one handler.
     handler = log_handler or logging.NullHandler()
     handler.setFormatter(formatter)
     handler.setLevel(logging.INFO)
     app_logger.addHandler(handler)
-
-    # Do NOT configure any other logger here.  In particular, do not touch
-    # the root logger's handlers -- that is what causes the extra
-    # StreamHandler to leak onto app.logger after the second create_app().
 
     logging.getLogger('werkzeug').setLevel(
         Config.LOG_LEVEL if Config.FLASK_ENV == 'production' else logging.WARNING
     )
     logging.getLogger('sqlalchemy.engine').setLevel(logging.WARNING)
     logging.getLogger('sqlalchemy.pool').setLevel(logging.WARNING)
-
 
 def create_app(config_class=Config):
     _configure_logging()

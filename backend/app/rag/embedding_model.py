@@ -23,10 +23,8 @@ QUERY_INSTRUCTION = (
     'passages that answer it'
 )
 
-
 def format_query(text):
     return f'Instruct: {QUERY_INSTRUCTION}\nQuery: {text}'
-
 
 def _get_model():
     """Return the loaded model, loading and priming it on first use.
@@ -60,11 +58,9 @@ def _get_model():
             )
     return _model
 
-
 def warm_up():
     """Load and prime the model now; safe to call repeatedly."""
     _get_model()
-
 
 def start_warm_up():
     """Warm the model on a daemon thread so startup and health checks stay fast.
@@ -80,7 +76,6 @@ def start_warm_up():
         )
         _warm_thread.start()
         return _warm_thread
-
 
 def embed_texts(texts, batch_size=32, normalize=True):
     """Encode a list of strings into normalized vectors.
@@ -99,7 +94,6 @@ def embed_texts(texts, batch_size=32, normalize=True):
         normalize_embeddings=normalize,
     )
     return [v.tolist() for v in vectors]
-
 
 def embed_queries(texts, batch_size=16, *, instructed=True):
     """Encode questions into normalized vectors.

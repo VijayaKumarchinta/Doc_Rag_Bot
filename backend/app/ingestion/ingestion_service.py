@@ -26,7 +26,6 @@ def _path_for(doc_id, filename):
     name = os.path.basename(str(filename).replace('\\', '/'))
     return os.path.join(Config.UPLOAD_DIR, f'{doc_id}_{name}')
 
-
 def _retry_immediately(error):
     """A transient failure should be retried once without giving up."""
     return isinstance(error, (ConnectionError, TimeoutError))
@@ -152,9 +151,6 @@ def _worker(doc_id, filename, file_type):
             ingest(doc_id, filename, file_type)
     except Exception as error:
         log.exception('ingestion worker crashed for %s', doc_id)
-        # If the process is being restarted by the reloader, avoid leaving the
-        # document stuck in 'processing' forever, since the next run will resume
-        # interrupted ingestions.
         if not _document_exists(doc_id):
             log.info('document %s was deleted or replaced before status could be set', doc_id)
     finally:

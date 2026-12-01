@@ -10,10 +10,8 @@ from ..db import connection
 
 log = logging.getLogger(__name__)
 
-
 def _connect():
     return connection(with_pgvector=True)
-
 
 def delete_by_document(document_id):
     with _connect() as conn, conn.cursor() as cur:
@@ -22,7 +20,6 @@ def delete_by_document(document_id):
             (document_id,),
         )
         return cur.rowcount
-
 
 def upsert_many(document_id, chunks_with_vectors):
     if not chunks_with_vectors:
@@ -46,7 +43,6 @@ def upsert_many(document_id, chunks_with_vectors):
                 page_size=max(100, len(rows)),
             )
     return len(rows)
-
 
 def search_exact(literals, document_ids=None, limit=3):
     """Return excerpts whose content contains any of the given literals.
@@ -77,7 +73,6 @@ def search_exact(literals, document_ids=None, limit=3):
         cur.execute(' '.join(sql), params)
         return _dedupe(cur.fetchall())
 
-
 def _dedupe(rows):
     best = {}
     for row in rows:
@@ -98,7 +93,6 @@ def _dedupe(rows):
     ]
     out.sort(key=lambda r: r['similarity'], reverse=True)
     return out
-
 
 def search(query_vector, top_k=None, document_ids=None):
     if top_k is None:

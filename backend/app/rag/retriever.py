@@ -6,7 +6,6 @@ from .vector_store import search, search_exact
 
 _WORD = re.compile(r"[a-z0-9]+")
 
-# Largest boost a chunk can earn when it contains every meaningful question word.
 _LEXICAL_BOOST = 0.10
 
 _STOPWORDS = frozenset(
@@ -18,7 +17,6 @@ _STOPWORDS = frozenset(
     show list find get
     """.split()
 )
-
 
 def retrieve(question, document_ids=None, *, top_k=None):
     """Return the most relevant stored excerpts for ``question``.
@@ -46,7 +44,6 @@ def retrieve(question, document_ids=None, *, top_k=None):
     fetch_limit = limit * 3
     ids = list(document_ids) if document_ids else None
 
-    # Exact matches for times, IDs and short numbers: pull these in first.
     literals = re.findall(r'\d{1,2}:\d{2}:\d{2}|\d{1,2}\.\d{1,2}', question)
     exact_hits = search_exact(literals, document_ids=ids, limit=fetch_limit)
 
@@ -55,7 +52,6 @@ def retrieve(question, document_ids=None, *, top_k=None):
 
     merged = _merge_and_dedup(exact_hits, vector_hits)
     return _rank(merged, question)[:limit]
-
 
 def _merge_and_dedup(exact_hits, vector_hits):
     """Merge exact and vector hits, keeping the highest similarity score."""
@@ -74,7 +70,6 @@ def _merge_and_dedup(exact_hits, vector_hits):
                 seen[key] = hit
 
     return list(seen.values())
-
 
 def _rank(candidates, question):
     """Order excerpts by embedding similarity, nudged by literal word overlap.

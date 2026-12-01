@@ -21,13 +21,10 @@ _lock = threading.Lock()
 _ready = False
 _warmup_thread = None
 
-# A plain session is enough for the low request volume of this project.
 _session = requests.Session()
-
 
 def _chat_url():
     return Config.OLLAMA_BASE_URL.rstrip('/') + '/api/chat'
-
 
 def _payload(model, messages, *, num_predict):
     return {
@@ -43,7 +40,6 @@ def _payload(model, messages, *, num_predict):
         },
     }
 
-
 def _post_chat(model, messages, *, num_predict, timeout=None):
     """POST one non-streaming chat request and return Ollama's JSON reply."""
     response = _session.post(
@@ -54,10 +50,8 @@ def _post_chat(model, messages, *, num_predict, timeout=None):
     response.raise_for_status()
     return response.json()
 
-
 def _clean(text):
     return _THINK_BLOCK.sub('', text or '').strip()
-
 
 def warm_up():
     """Load the answer model into Ollama now; safe to call repeatedly."""
@@ -80,13 +74,11 @@ def warm_up():
             Config.OLLAMA_MODEL, time.perf_counter() - started,
         )
 
-
 def _warm_up_safely():
     try:
         warm_up()
     except Exception:
         log.exception('answer-model warm-up failed; the model will load on first use')
-
 
 def start_warm_up():
     """Warm the answer model on a daemon thread so startup stays fast."""
@@ -101,7 +93,6 @@ def start_warm_up():
     thread.start()
     return thread
 
-
 def _is_transient(error):
     """A transient failure is retried; a misconfiguration is not."""
     if isinstance(error, RuntimeError) and 'not configured' in str(error).lower():
@@ -111,14 +102,12 @@ def _is_transient(error):
     status = getattr(getattr(error, 'response', None), 'status_code', None)
     return isinstance(status, int) and status in _TRANSIENT_STATUS
 
-
 def _messages(system, user):
     messages = []
     if system:
         messages.append({'role': 'system', 'content': system})
     messages.append({'role': 'user', 'content': user})
     return messages
-
 
 def _split_prompt(prompt_text):
     """Split ``build_prompt`` output into (system, user)."""
@@ -127,17 +116,14 @@ def _split_prompt(prompt_text):
         return '', prompt_text
     return system, user
 
-
 def _has_no_excerpts(user):
     return user.rstrip().endswith(NO_EXCERPTS_NOTICE)
-
 
 def _resolve_model(model):
     model = model or Config.OLLAMA_MODEL
     if not model:
         raise RuntimeError('No answer model configured.')
     return model
-
 
 def _ask(model, system, user, *, num_predict):
     messages = _messages(system, user)
@@ -165,7 +151,6 @@ def _ask(model, system, user, *, num_predict):
             time.sleep(_RETRY_DELAY_S * attempt)
 
     return '', (last_error or '').__class__.__name__
-
 
 def generate_answer(prompt_text, model=None):
     """Return the model-generated answer text for ``prompt_text``.

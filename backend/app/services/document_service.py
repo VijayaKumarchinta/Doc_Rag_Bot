@@ -16,7 +16,6 @@ def _safe_filename(filename):
     name = name.replace('\x00', '').strip()
     return name or 'document'
 
-
 def _row_to_dict(row):
     return {
         'id': str(row['id']),
@@ -111,8 +110,6 @@ def upload_document(file_storage, filename, mimetype):
         doc = _row_to_dict(existing)
         if doc['status'] != 'embedded':
             submit_ingest(doc['id'], doc['filename'], doc['file_type'])
-        # Keep the real current status/error; do not overwrite a failed document
-        # with a fresh "processing" placeholder.
         doc['status'] = existing['status']
         doc['error'] = existing['error']
         return {'duplicate': True, 'document': doc}

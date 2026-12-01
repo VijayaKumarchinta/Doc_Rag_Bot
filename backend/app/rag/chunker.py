@@ -4,13 +4,11 @@ from llama_index.core.node_parser import SentenceSplitter
 
 from ..config import Config
 
-
 def _build_splitter():
     return SentenceSplitter(
         chunk_size=Config.CHUNK_SIZE,
         chunk_overlap=Config.CHUNK_OVERLAP,
     )
-
 
 def _chunk_table(text: str, first_row: int = 1) -> list[tuple[str, Optional[int], int]]:
     """Split TSV text into header-preserving, row-boundary groups.
@@ -53,17 +51,14 @@ def _chunk_table(text: str, first_row: int = 1) -> list[tuple[str, Optional[int]
         chunks.append(('\n'.join([header, *current]), chunk_start, len(current)))
     return chunks
 
-
 def _chunk_prose(splitter: SentenceSplitter, text: str) -> list[str]:
     return [part.strip() for part in splitter.split_text(text) if part.strip()]
-
 
 def _peek(segment) -> tuple[str, dict]:
     """Read ``text`` and ``metadata`` from a Segment dataclass or a plain dict."""
     if isinstance(segment, dict):
         return (segment.get('text') or '').strip(), dict(segment.get('metadata') or {})
     return (segment.text or '').strip(), dict(segment.metadata or {})
-
 
 def chunk_segments(segments) -> list[dict]:
     """Chunk a list of Segment dataclasses (or plain dicts) into smaller pieces."""

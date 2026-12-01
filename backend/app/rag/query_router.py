@@ -1,10 +1,6 @@
 import re
 from dataclasses import dataclass
 
-# A message is "generic" only when the WHOLE message is small talk. Matching on
-# the first words (the old behaviour) sent real questions such as
-# "help me find the total revenue" or "Hello, what is the refund policy?" to the
-# conversational path instead of the documents.
 _GENERIC_PATTERNS = tuple(
     re.compile(pattern)
     for pattern in (
@@ -24,9 +20,6 @@ _GENERIC_PATTERNS = tuple(
     )
 )
 
-# Narrow, phrase-level hints only. Words like "weather" or "president" also
-# appear in legitimate documents (sensor logs, reports), so anything broader is
-# left to retrieval: no matching excerpts means the quick not-found reply.
 _UNANSWERABLE_HINTS = (
     'weather today',
     'weather forecast',

@@ -34,7 +34,6 @@ def history(session_id: str) -> list[dict]:
             for row in cur.fetchall()
         ]
 
-
 def recent_turns(session_id: str, limit: int = 6) -> list[dict]:
     """Return the last ``limit`` messages of a session, oldest first."""
     try:
