@@ -162,10 +162,14 @@ class ChatService:
         elif routing.intent == 'unanswerable':
             answer = self._unanswerable_answer(routing)
         else:
-            prompt_text, _ = build_prompt(
-                question, snippets, citations=citations, history=history
-            )
-            answer = generate_answer(prompt_text)
+            if _low_confidence_retrieval(snippets):
+                answer = NOT_FOUND_ANSWER
+                citations = []
+            else:
+                prompt_text, _ = build_prompt(
+                    question, snippets, citations=citations, history=history
+                )
+                answer = generate_answer(prompt_text)
 
         # If retrieval still produced almost nothing for an overview-style question,
         # give the user a more helpful reply than a bare "not found".
@@ -251,6 +255,20 @@ def _overview_fallback(question: str, document_ids: list[str] | None) -> str:
         "documents. Try rephrasing the question with a more specific topic or "
         "section name from the document."
     )
+
+
+def _low_confidence_retrieval(snippets):
+    """Return True when retrieval found snippets but all have low similarity.
+
+    When the top chunks all score below SIMILARITY_THRESHOLD, the question is
+    likely not about the uploaded documents, so skip the LLM call and return
+    not-found directly. This prevents the model from reaching for general
+# knowledge when no real matches exist.
+    """
+    if not snippets:
+        return False
+    threshold = 0.30
+    return all(s.get('similarity', 0) < threshold for s in snippets)
 
 
 def _retrieval_query(question, history):

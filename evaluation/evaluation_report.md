@@ -82,16 +82,19 @@ Three documents were uploaded and indexed:
 ## Recommendations
 
 ### Immediate
+
 - **Add a max/min computation path** for CSV numerical columns, similar to the avg burner load path. Route "what is the max/min X" questions to pandas computation.
 - **Strengthen the system prompt** or add a post-processing check: if the question contains a well-known entity not in the documents, force the not-found response.
 - **Reduce TOP_K or increase chunk context** for CSV files so the model sees more rows per question.
 
 ### Short-term
+
 - **Benchmark a larger Ollama model** (e.g., qwen3:4B or qwen3:7B) if hardware allows. The 1.7B model struggles with multi-chunk reasoning.
 - **Add a retrieval threshold** so very low-similarity chunks (like the 0.16-0.22 similarity chunks returned for the "capital of France" question) don't reach the model.
 - **Pin the exact computation path** for all numerical CSV questions (max, min, sum, avg, count, filter).
 
 ### Medium-term
+
 - **Hybrid retrieval with higher weight on exact matches** for numbers and names.
 - **Reranker** to improve chunk ordering before the model sees them.
 - **Expand evaluation set** to cover more edge cases and computation questions.

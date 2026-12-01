@@ -58,16 +58,33 @@ def _match_column(columns, q):
     A single-word name must match a whole word and be longer than 2 characters,
     so a column called 'id' does not match every question that happens to
     contain 'id'.
+
+    Also handles synonym matching: if a question word is a substring of a
+    multi-word column name (e.g. 'oil temperature' matches 'oil_temp_pv'
+    because 'oil temp' is a substring of 'oil temp pv'), treat it as a match.
     """
     q_words = set(_WORD.findall(q))
+    q_normalized = q.lower().replace('_', ' ')
     for col in columns:
         name = str(col).lower().replace('_', ' ').strip()
         if not name:
             continue
         if ' ' in name:
-            if name in q:
+            # Multi-word column: check phrase match first
+            if name in q_normalized:
                 return col
+            # Check if any substantial part of the column name appears in the question
+            # e.g. 'oil temp pv' should match 'oil temperature' because 'oil temp' is close
+            name_words = name.split()
+            for i in range(len(name_words)):
+                for j in range(i + 1, len(name_words) + 1):
+                    phrase = ' '.join(name_words[i:j])
+                    if len(phrase) > 3 and phrase in q_normalized:
+                        return col
         elif len(name) > 2 and name in q_words:
+            return col
+        elif len(name) > 3 and name in q_normalized:
+            # Single word column that appears as part of a phrase in the question
             return col
     return None
 
